@@ -189,8 +189,8 @@ export function KfcProvider({ children }) {
   };
 
   // Auth Functions
-  const login = async (username, password) => {
-    const res = await api.login(username, password);
+  const login = async (username, password, recaptchaToken = '') => {
+    const res = await api.login(username, password, recaptchaToken);
     if (res?.success && res?.data) {
       const user = {
         ...res.data,
@@ -199,6 +199,11 @@ export function KfcProvider({ children }) {
       setCurrentUser(user);
       toast.success(`Welcome back, ${user.fullName}`);
       return true;
+    }
+
+    if (res?.error) {
+      toast.error(res.error);
+      return false;
     }
 
     if (

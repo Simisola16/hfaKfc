@@ -117,10 +117,14 @@ export default function AuditDetailModal({ audit, onClose }) {
   const [pendingJudgment, setPendingJudgment] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Nested sub-modals for Auditor LogIn/Out, Share List, and View Files
-  const [subModal, setSubModal] = useState(null); // 'logs' | 'shares' | 'files' | null
+  // Nested sub-modals for Auditor LogIn/Out, Share List, View Files, and Email Share Prompt
+  const [subModal, setSubModal] = useState(null); // 'logs' | 'shares' | 'files' | 'shareEmail' | null
   const [activityLogs, setActivityLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
+  const [shareTarget, setShareTarget] = useState(null); // { recipientType, recipientName }
+  const [shareEmail, setShareEmail] = useState('');
+  const [shareNote, setShareNote] = useState('');
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
 
   // Always keep admin judgment Reason empty by default when opening/switching audits
   useEffect(() => {
@@ -251,18 +255,55 @@ export default function AuditDetailModal({ audit, onClose }) {
     }
   };
 
-  const handleShareAudit = async (recipientType, recipientLabel) => {
-    const newEntry = {
-      id: `share-${Date.now()}`,
-      recipientType,
-      recipient: recipientLabel,
-      sharedBy: currentUser?.fullName || currentUser?.username || 'HFA Admin',
-      sharedAt: new Date().toLocaleString(),
-      status: 'Shared'
-    };
-    const nextHistory = [newEntry, ...(Array.isArray(liveAudit.shareHistory) ? liveAudit.shareHistory : [])];
-    await updateAudit(liveAudit.id, { shareHistory: nextHistory });
-    toast.success(`Outcome sheet shared with ${recipientLabel}`);
+  const handleOpenSharePrompt = (recipientType, recipientName) => {
+    setShareTarget({ recipientType, recipientName });
+    setShareEmail('');
+    setShareNote('');
+    setSubModal('shareEmail');
+  };
+
+  const handleSendShareEmail = async (e) => {
+    e.preventDefault();
+    if (!shareTarget) return;
+    const cleanEmail = shareEmail.trim();
+    if (!cleanEmail) {
+      toast.error('Please enter a recipient email address.');
+      return;
+    }
+    setIsSendingEmail(true);
+    try {
+      const res = await api.shareAudit(liveAudit.id, {
+        email: cleanEmail,
+        recipientType: shareTarget.recipientType,
+        recipientName: shareTarget.recipientName,
+        sharedBy: currentUser?.fullName || currentUser?.username || 'HFA Admin',
+        message: shareNote.trim()
+      });
+
+      if (res?.success) {
+        const nextHistory = Array.isArray(res.data?.shareHistory)
+          ? res.data.shareHistory
+          : [
+              res.shareEntry || {
+                id: `share-${Date.now()}`,
+                recipientType: shareTarget.recipientType,
+                recipient: `${shareTarget.recipientName} (${cleanEmail})`,
+                email: cleanEmail,
+                sharedBy: currentUser?.fullName || currentUser?.username || 'HFA Admin',
+                sharedAt: new Date().toLocaleString(),
+                status: 'Emailed'
+              },
+              ...(Array.isArray(liveAudit.shareHistory) ? liveAudit.shareHistory : [])
+            ];
+        await updateAudit(liveAudit.id, { shareHistory: nextHistory });
+        toast.success(`Outcome Sheet emailed to ${cleanEmail}`);
+        setSubModal(null);
+      } else {
+        toast.error(res?.error || 'Failed to send email. Please check Azure email configuration.');
+      }
+    } finally {
+      setIsSendingEmail(false);
+    }
   };
 
   const handleUpdateNotes = async () => {
@@ -280,7 +321,8 @@ export default function AuditDetailModal({ audit, onClose }) {
       id: slot,
       label: `Attachment ${idx + 1}`,
       name: f.name,
-      sizeKB: f.sizeKB || 0
+      sizeKB: f.sizeKB || 0,
+      url: f.url || ''
     }));
 
   const shareHistory = Array.isArray(liveAudit.shareHistory) ? liveAudit.shareHistory : [];
@@ -937,7 +979,7 @@ export default function AuditDetailModal({ audit, onClose }) {
                   <button
                     type="button"
                     onClick={() =>
-                      handleShareAudit('Store Representative', `Store Representative (${storeRep})`)
+                      handleOpenSharePrompt('Store Representative', storeRep || 'Store Representative')
                     }
                     style={{
                       display: 'inline-flex',
@@ -960,7 +1002,7 @@ export default function AuditDetailModal({ audit, onClose }) {
                   <button
                     type="button"
                     onClick={() =>
-                      handleShareAudit('KFC Headquarters', `KFC HQ (${liveAudit.franchisee || 'KFC'})`)
+                      handleOpenSharePrompt('KFC Headquarters', liveAudit.franchisee || 'KFC Headquarters')
                     }
                     style={{
                       display: 'inline-flex',
@@ -1117,6 +1159,7 @@ export default function AuditDetailModal({ audit, onClose }) {
                 {subModal === 'logs' && <><Activity size={16} color="#38bdf8" /> <span>Auditor LogIn / Out Activity — {liveAudit.storeName}</span></>}
                 {subModal === 'shares' && <><Share2 size={16} color="#38bdf8" /> <span>Outcome Sheet Share List</span></>}
                 {subModal === 'files' && <><FolderOpen size={16} color="#38bdf8" /> <span>Attached Files &amp; Evidence</span></>}
+                {subModal === 'shareEmail' && <><Share2 size={16} color="#38bdf8" /> <span>Email Outcome Sheet — {shareTarget?.recipientType}</span></>}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 {subModal === 'logs' && (
@@ -1284,7 +1327,19 @@ export default function AuditDetailModal({ audit, onClose }) {
                             {f.label} {f.sizeKB ? `• ${f.sizeKB} KB` : ''}
                           </div>
                         </div>
-                        <span className="badge badge-blue">Uploaded</span>
+                        {f.url ? (
+                          <a
+                            href={f.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-primary btn-sm"
+                            style={{ textDecoration: 'none' }}
+                          >
+                            Open File
+                          </a>
+                        ) : (
+                          <span className="badge badge-blue">Uploaded</span>
+                        )}
                       </div>
                     ))}
                     {photos.length > 0 && (
@@ -1302,6 +1357,63 @@ export default function AuditDetailModal({ audit, onClose }) {
                     )}
                   </div>
                 )
+              )}
+
+              {subModal === 'shareEmail' && (
+                <form onSubmit={handleSendShareEmail} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div style={{ fontSize: '0.84rem', color: '#334155', lineHeight: 1.5 }}>
+                    Enter the email address to send the official <strong>KFC Audit Outcome Sheet</strong> for{' '}
+                    <strong>{liveAudit.storeName}</strong> ({branchCode}) to{' '}
+                    <strong>{shareTarget?.recipientName}</strong>.
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: 6 }}>
+                      Recipient Email Address *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={shareEmail}
+                      onChange={e => setShareEmail(e.target.value)}
+                      placeholder="e.g. manager@kfc-franchise.co.uk"
+                      className="form-input"
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', fontSize: '0.86rem' }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: 6 }}>
+                      Optional Message / Note
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={shareNote}
+                      onChange={e => setShareNote(e.target.value)}
+                      placeholder="Add an optional cover note for the recipient..."
+                      className="form-input"
+                      style={{ width: '100%', padding: '0.65rem 0.85rem', fontSize: '0.85rem', resize: 'vertical' }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', paddingTop: 4 }}>
+                    <button
+                      type="button"
+                      disabled={isSendingEmail}
+                      onClick={() => setSubModal(null)}
+                      className="btn btn-outline btn-sm"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSendingEmail}
+                      className="btn btn-primary btn-sm"
+                    >
+                      {isSendingEmail ? 'Sending Email...' : 'Send Outcome Sheet'}
+                    </button>
+                  </div>
+                </form>
               )}
             </div>
           </div>
