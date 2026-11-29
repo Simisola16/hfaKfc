@@ -5,8 +5,6 @@ import {
   ShieldCheck, Lock, User, Eye, EyeOff, KeyRound,
   X, CheckCircle, ClipboardCheck, UserCheck, ArrowRight
 } from 'lucide-react';
-import toast from 'react-hot-toast';
-import RecaptchaBox from '../components/RecaptchaBox';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -16,8 +14,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [recaptchaToken, setRecaptchaToken] = useState('');
-  const [recaptchaReset, setRecaptchaReset] = useState(0);
 
   // Forgot Password Modal
   const [showForgotModal, setShowForgotModal] = useState(false);
@@ -26,17 +22,11 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (import.meta.env.VITE_RECAPTCHA_SITE_KEY && !recaptchaToken) {
-      toast.error('Please verify "I\'m not a robot" before signing in.');
-      return;
-    }
     setLoading(true);
     try {
-      const ok = await login(username, password, recaptchaToken);
+      const ok = await login(username, password);
       if (ok) {
         navigate('/dashboard');
-      } else {
-        setRecaptchaReset((k) => k + 1);
       }
     } finally {
       setLoading(false);
@@ -215,8 +205,6 @@ export default function LoginPage() {
                 </button>
               </div>
             </div>
-
-            <RecaptchaBox onChange={setRecaptchaToken} resetKey={recaptchaReset} />
 
             <button
               type="submit"
