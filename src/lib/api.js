@@ -56,9 +56,9 @@ export const api = {
     method: 'PATCH',
     body: JSON.stringify(data)
   }),
-  updateAuditCategory: (id, category) => fetchJson(`/audits/${id}/category`, {
+  updateAuditCategory: (id, category, extra = {}) => fetchJson(`/audits/${id}/category`, {
     method: 'PATCH',
-    body: JSON.stringify({ category })
+    body: JSON.stringify({ category, ...extra })
   }),
   deleteAudit: (id) => fetchJson(`/audits/${id}`, { method: 'DELETE' }),
 
@@ -107,14 +107,23 @@ export const api = {
   deleteKfcUser: (id) => fetchJson(`/kfc-users/${id}`, { method: 'DELETE' }),
 
   // Auth
-  login: (username, password) => fetchJson('/auth/login', {
+  login: (username, password, recaptchaToken = '') => fetchJson('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ username, password })
+    body: JSON.stringify({ username, password, recaptchaToken })
   }),
 
-  // Map
+  // Share Audit Outcome Sheet via Azure Email
+  shareAudit: (id, data) => fetchJson(`/audits/${id}/share`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  // Map & Auditor Activity Logs
   getMapStores: () => fetchJson('/map/stores'),
-  getMapLogs: () => fetchJson('/map/logs'),
+  getMapLogs: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return fetchJson(query ? `/map/logs?${query}` : '/map/logs');
+  },
   createMapLog: (data) => fetchJson('/map/logs', { method: 'POST', body: JSON.stringify(data) })
 };
 
