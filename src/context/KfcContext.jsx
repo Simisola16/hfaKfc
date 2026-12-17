@@ -669,6 +669,16 @@ export function KfcProvider({ children }) {
     toast.success('Staff access status updated');
   };
 
+  const resetUserPassword = async (id, password) => {
+    const res = await api.resetUserPassword(id, password);
+    if (res && res.success === false) {
+      toast.error(res.error || 'Failed to reset password');
+      return false;
+    }
+    toast.success(res?.message || 'Password updated successfully');
+    return true;
+  };
+
   const addGpsLog = async (logData) => {
     const tempId = `log-${Date.now()}`;
     const optimistic = { ...logData, id: tempId };
@@ -723,6 +733,7 @@ export function KfcProvider({ children }) {
       updateRequestStatus,
       addUser,
       toggleUserActive,
+      resetUserPassword,
       addGpsLog
     }}>
       {children}

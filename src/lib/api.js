@@ -99,6 +99,10 @@ export const api = {
   getUsers: () => fetchJson('/users'),
   createUser: (data) => fetchJson('/users', { method: 'POST', body: JSON.stringify(data) }),
   toggleUser: (id) => fetchJson(`/users/${id}/toggle`, { method: 'PATCH' }),
+  resetUserPassword: (id, password) => fetchJson(`/users/${id}/password`, {
+    method: 'PATCH',
+    body: JSON.stringify({ password })
+  }),
 
   // KFC Headquarters Users (managed exclusively by HFA Admin)
   getKfcUsers: () => fetchJson('/kfc-users'),
