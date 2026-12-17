@@ -647,14 +647,20 @@ export function KfcProvider({ children }) {
       role: userData.role || 'Auditor',
       email: userData.email,
       department: userData.department || 'Field Audit',
+      password: userData.password,
       active: true
     };
-    const tempId = String(Date.now());
-    const newUser = { ...payload, id: tempId };
-    setUsers(prev => [newUser, ...prev]);
-    await api.createUser(payload);
+    const res = await api.createUser(payload);
+    if (res && res.success === false) {
+      toast.error(res.error || 'Failed to create user account');
+      return null;
+    }
+    const { password: _hidden, ...safePayload } = payload;
+    const realId = String(res?.data?._id || res?.data?.id || Date.now());
+    const createdUser = res?.data ? { ...res.data, id: realId } : { ...safePayload, id: realId };
+    setUsers(prev => [createdUser, ...prev]);
     toast.success(`Staff account "${payload.username}" created`);
-    return newUser;
+    return createdUser;
   };
 
   const toggleUserActive = async (id) => {

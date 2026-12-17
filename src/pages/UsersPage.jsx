@@ -2,10 +2,20 @@ import React, { useState } from 'react';
 import { useKfc } from '../context/KfcContext';
 import {
   Users, Plus, UserCheck, Key, UserX,
-  Search, ShieldCheck, ClipboardCheck, X
+  Search, ShieldCheck, ClipboardCheck, X, Eye, EyeOff
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ActionMenu from '../components/ActionMenu';
+
+const EMPTY_FORM = {
+  username: '',
+  fullName: '',
+  role: 'Auditor',
+  email: '',
+  department: 'Field Audit',
+  password: '',
+  confirmPassword: ''
+};
 
 export default function UsersPage() {
   const { users, addUser, toggleUserActive } = useKfc();
@@ -13,14 +23,9 @@ export default function UsersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
-  const [form, setForm] = useState({
-    username: 'TestAuditor',
-    fullName: 'Test Auditor Name',
-    role: 'Auditor',
-    email: 'test.auditor@hfa-portals.com',
-    department: 'Field Audit'
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const activeCount = users.filter(u => u.active).length;
   const fieldAndOpsCount = users.filter(u =>
@@ -28,10 +33,29 @@ export default function UsersPage() {
   ).length;
   const roles = Array.from(new Set(users.map(u => u.role))).filter(Boolean);
 
-  const handleAddSubmit = (e) => {
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
-    addUser(form);
-    setIsAddUserOpen(false);
+    if (!form.password || form.password.length < 6) {
+      toast.error('Password must be at least 6 characters.');
+      return;
+    }
+    if (form.password !== form.confirmPassword) {
+      toast.error('Passwords do not match.');
+      return;
+    }
+    const created = await addUser({
+      username: form.username.trim(),
+      fullName: form.fullName.trim(),
+      role: form.role,
+      email: form.email.trim(),
+      department: form.department.trim(),
+      password: form.password
+    });
+    if (created) {
+      setForm(EMPTY_FORM);
+      setShowPassword(false);
+      setIsAddUserOpen(false);
+    }
   };
 
   const filtered = users.filter(u => {
@@ -313,9 +337,60 @@ export default function UsersPage() {
                     type="email"
                     required
                     className="form-input"
+                    placeholder="e.g. name@halalfoodauthority.com"
                     value={form.email}
                     onChange={e => setForm({ ...form, email: e.target.value })}
                   />
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label">Password *</label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        className="form-input"
+                        style={{ paddingRight: 38 }}
+                        placeholder="Min. 6 characters"
+                        value={form.password}
+                        onChange={e => setForm({ ...form, password: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(p => !p)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        style={{
+                          position: 'absolute',
+                          right: 10,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          background: 'none',
+                          border: 'none',
+                          color: '#64748b',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center'
+                        }}
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Confirm Password *</label>
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      className="form-input"
+                      placeholder="Re-enter password"
+                      value={form.confirmPassword}
+                      onChange={e => setForm({ ...form, confirmPassword: e.target.value })}
+                    />
+                  </div>
                 </div>
               </div>
 
