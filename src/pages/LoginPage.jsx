@@ -10,8 +10,8 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const { login, stores, franchisees, audits } = useKfc();
 
-  const [username, setUsername] = useState('Taoheed');
-  const [password, setPassword] = useState('@abc123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
 

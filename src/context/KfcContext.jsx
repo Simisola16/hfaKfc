@@ -189,8 +189,8 @@ export function KfcProvider({ children }) {
   };
 
   // Auth Functions
-  const login = async (username, password) => {
-    const res = await api.login(username, password);
+  const login = async (username, password, recaptchaToken = '') => {
+    const res = await api.login(username, password, recaptchaToken);
     if (res?.success && res?.data) {
       const user = {
         ...res.data,
@@ -199,6 +199,11 @@ export function KfcProvider({ children }) {
       setCurrentUser(user);
       toast.success(`Welcome back, ${user.fullName}`);
       return true;
+    }
+
+    if (res?.error) {
+      toast.error(res.error);
+      return false;
     }
 
     if (
@@ -365,19 +370,33 @@ export function KfcProvider({ children }) {
     return tempAudit;
   };
 
-  const updateAuditCategory = async (id, newCategory) => {
-    let targetAudit = null;
+  const updateAuditCategory = async (id, newCategory, extra = {}) => {
+    const judgedAt = extra.adminJudgedAt || new Date().toLocaleString();
+    const judgedBy = extra.adminJudgedBy || currentUser?.fullName || currentUser?.username || 'HFA Admin';
+    const extraFields = {
+      ...(typeof extra.adminDecisionReason === 'string'
+        ? { adminDecisionReason: extra.adminDecisionReason }
+        : {}),
+      adminJudgedBy: judgedBy,
+      adminJudgedAt: judgedAt
+    };
+
+    const existingAudit = audits.find(a => String(a.id) === String(id)) || null;
     setAudits(prev => prev.map(a => {
       if (String(a.id) === String(id)) {
-        targetAudit = { ...a, category: newCategory };
-        return targetAudit;
+        return {
+          ...a,
+          auditorRecommendation: a.auditorRecommendation || a.category,
+          category: newCategory,
+          ...extraFields
+        };
       }
       return a;
     }));
 
-    if (targetAudit) {
+    if (existingAudit) {
       setStores(prev => prev.map(s => {
-        if (s.branchCode === targetAudit.branchCode || s.name === targetAudit.storeName) {
+        if (s.branchCode === existingAudit.branchCode || s.name === existingAudit.storeName) {
           return {
             ...s,
             halalCertified: newCategory === 'Passed',
@@ -389,8 +408,8 @@ export function KfcProvider({ children }) {
       }));
     }
 
-    await api.updateAuditCategory(id, newCategory);
-    toast.success(`Audit status updated to "${newCategory}"`);
+    await api.updateAuditCategory(id, newCategory, extraFields);
+    toast.success(`Final judgment saved: "${newCategory}"`);
   };
 
   const updateAudit = async (id, updates) => {
@@ -442,6 +461,8 @@ export function KfcProvider({ children }) {
           category: mergedAudit.category,
           storeRepresentative: mergedAudit.storeRepresentative,
           complianceSummary: mergedAudit.complianceSummary,
+          adminDecisionReason: mergedAudit.adminDecisionReason,
+          shareHistory: mergedAudit.shareHistory,
         }
       : updates;
 
@@ -640,20 +661,36 @@ export function KfcProvider({ children }) {
       role: userData.role || 'Auditor',
       email: userData.email,
       department: userData.department || 'Field Audit',
+      password: userData.password,
       active: true
     };
-    const tempId = String(Date.now());
-    const newUser = { ...payload, id: tempId };
-    setUsers(prev => [newUser, ...prev]);
-    await api.createUser(payload);
+    const res = await api.createUser(payload);
+    if (res && res.success === false) {
+      toast.error(res.error || 'Failed to create user account');
+      return null;
+    }
+    const { password: _hidden, ...safePayload } = payload;
+    const realId = String(res?.data?._id || res?.data?.id || Date.now());
+    const createdUser = res?.data ? { ...res.data, id: realId } : { ...safePayload, id: realId };
+    setUsers(prev => [createdUser, ...prev]);
     toast.success(`Staff account "${payload.username}" created`);
-    return newUser;
+    return createdUser;
   };
 
   const toggleUserActive = async (id) => {
     setUsers(prev => prev.map(u => String(u.id) === String(id) ? { ...u, active: !u.active } : u));
     await api.toggleUser(id);
     toast.success('Staff access status updated');
+  };
+
+  const resetUserPassword = async (id, password) => {
+    const res = await api.resetUserPassword(id, password);
+    if (res && res.success === false) {
+      toast.error(res.error || 'Failed to reset password');
+      return false;
+    }
+    toast.success(res?.message || 'Password updated successfully');
+    return true;
   };
 
   const addGpsLog = async (logData) => {
@@ -710,6 +747,7 @@ export function KfcProvider({ children }) {
       updateRequestStatus,
       addUser,
       toggleUserActive,
+      resetUserPassword,
       addGpsLog
     }}>
       {children}

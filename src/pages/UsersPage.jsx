@@ -2,25 +2,37 @@ import React, { useState } from 'react';
 import { useKfc } from '../context/KfcContext';
 import {
   Users, Plus, UserCheck, Key, UserX,
-  Search, ShieldCheck, ClipboardCheck, X
+  Search, ShieldCheck, ClipboardCheck, X, Eye, EyeOff
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ActionMenu from '../components/ActionMenu';
 
+const EMPTY_FORM = {
+  username: '',
+  fullName: '',
+  role: 'Auditor',
+  email: '',
+  department: 'Field Audit',
+  password: '',
+  confirmPassword: ''
+};
+
 export default function UsersPage() {
-  const { users, addUser, toggleUserActive } = useKfc();
+  const { users, addUser, toggleUserActive, resetUserPassword } = useKfc();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
-  const [form, setForm] = useState({
-    username: 'TestAuditor',
-    fullName: 'Test Auditor Name',
-    role: 'Auditor',
-    email: 'test.auditor@hfa-portals.com',
-    department: 'Field Audit'
-  });
+  // Direct Reset Password Modal state
+  const [resetTargetUser, setResetTargetUser] = useState(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const activeCount = users.filter(u => u.active).length;
   const fieldAndOpsCount = users.filter(u =>
@@ -28,10 +40,60 @@ export default function UsersPage() {
   ).length;
   const roles = Array.from(new Set(users.map(u => u.role))).filter(Boolean);
 
-  const handleAddSubmit = (e) => {
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
-    addUser(form);
-    setIsAddUserOpen(false);
+    if (!form.password || form.password.length < 6) {
+      toast.error('Password must be at least 6 characters.');
+      return;
+    }
+    if (form.password !== form.confirmPassword) {
+      toast.error('Passwords do not match.');
+      return;
+    }
+    const created = await addUser({
+      username: form.username.trim(),
+      fullName: form.fullName.trim(),
+      role: form.role,
+      email: form.email.trim(),
+      department: form.department.trim(),
+      password: form.password
+    });
+    if (created) {
+      setForm(EMPTY_FORM);
+      setShowPassword(false);
+      setIsAddUserOpen(false);
+    }
+  };
+
+  const handleOpenResetModal = (user) => {
+    setResetTargetUser(user);
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setShowResetPassword(false);
+  };
+
+  const handleResetSubmit = async (e) => {
+    e.preventDefault();
+    if (!resetTargetUser) return;
+    if (!newPassword || newPassword.length < 6) {
+      toast.error('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      toast.error('Passwords do not match.');
+      return;
+    }
+    setIsResetting(true);
+    try {
+      const ok = await resetUserPassword(resetTargetUser.id, newPassword);
+      if (ok) {
+        setResetTargetUser(null);
+        setNewPassword('');
+        setConfirmNewPassword('');
+      }
+    } finally {
+      setIsResetting(false);
+    }
   };
 
   const filtered = users.filter(u => {
@@ -223,10 +285,10 @@ export default function UsersPage() {
                             onClick: () => toggleUserActive(u.id)
                           },
                           {
-                            label: 'Send Password Reset',
+                            label: 'Reset Password',
                             icon: Key,
                             color: '#2563eb',
-                            onClick: () => toast.success(`Password reset link sent to ${u.email || u.username}`)
+                            onClick: () => handleOpenResetModal(u)
                           }
                         ]}
                       />
@@ -313,9 +375,60 @@ export default function UsersPage() {
                     type="email"
                     required
                     className="form-input"
+                    placeholder="e.g. name@halalfoodauthority.com"
                     value={form.email}
                     onChange={e => setForm({ ...form, email: e.target.value })}
                   />
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label">Password *</label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        className="form-input"
+                        style={{ paddingRight: 38 }}
+                        placeholder="Min. 6 characters"
+                        value={form.password}
+                        onChange={e => setForm({ ...form, password: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(p => !p)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        style={{
+                          position: 'absolute',
+                          right: 10,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          background: 'none',
+                          border: 'none',
+                          color: '#64748b',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center'
+                        }}
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Confirm Password *</label>
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      className="form-input"
+                      placeholder="Re-enter password"
+                      value={form.confirmPassword}
+                      onChange={e => setForm({ ...form, confirmPassword: e.target.value })}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -325,6 +438,106 @@ export default function UsersPage() {
                 </button>
                 <button type="submit" className="btn btn-primary">
                   Save User Account
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Direct Reset Password Modal */}
+      {resetTargetUser && (
+        <div className="modal-backdrop" onClick={() => setResetTargetUser(null)}>
+          <div
+            className="modal-content"
+            style={{ maxWidth: 440 }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Key size={18} color="#2563eb" />
+                <div>
+                  <h3 className="card-title">Reset User Password</h3>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--slate-500)' }}>
+                    {resetTargetUser.fullName} (@{resetTargetUser.username})
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetTargetUser(null)}
+                className="btn btn-ghost btn-sm"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleResetSubmit}>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label">New Password *</label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type={showResetPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      className="form-input"
+                      style={{ paddingRight: 38 }}
+                      placeholder="Enter new password (min. 6 chars)"
+                      value={newPassword}
+                      onChange={e => setNewPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowResetPassword(p => !p)}
+                      aria-label={showResetPassword ? 'Hide password' : 'Show password'}
+                      style={{
+                        position: 'absolute',
+                        right: 10,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        background: 'none',
+                        border: 'none',
+                        color: '#64748b',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center'
+                      }}
+                    >
+                      {showResetPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label">Confirm New Password *</label>
+                  <input
+                    type={showResetPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    className="form-input"
+                    placeholder="Re-enter new password"
+                    value={confirmNewPassword}
+                    onChange={e => setConfirmNewPassword(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  disabled={isResetting}
+                  onClick={() => setResetTargetUser(null)}
+                  className="btn btn-outline"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isResetting}
+                  className="btn btn-primary"
+                >
+                  {isResetting ? 'Updating...' : 'Update Password'}
                 </button>
               </div>
             </form>
