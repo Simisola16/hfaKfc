@@ -78,6 +78,7 @@ export const api = {
 
   // Requests
   getRequests: () => fetchJson('/requests'),
+  createRequest: (data) => fetchJson('/requests', { method: 'POST', body: JSON.stringify(data) }),
   updateRequestStatus: (id, status) => fetchJson(`/requests/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status })

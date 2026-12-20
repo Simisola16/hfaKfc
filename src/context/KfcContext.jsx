@@ -592,22 +592,36 @@ export function KfcProvider({ children }) {
 
   // 8. Requests CRUD
   const addRequest = async (reqData) => {
+    const isProduct = reqData.categoryTab === 'products' || /product|ingredient/i.test(reqData.requestType || '');
     const payload = {
-      branchCode: reqData.branchCode || 'KFC-NEW',
+      branchCode: reqData.branchCode || (isProduct ? 'HQ-PROD' : 'KFC-NEW'),
       storeName: reqData.storeName,
-      address: reqData.address || 'UK Operations',
+      productName: isProduct ? (reqData.productName || reqData.storeName || '') : '',
+      productCode: isProduct ? (reqData.productCode || reqData.branchCode || '') : '',
+      productCategory: reqData.productCategory || (isProduct ? 'Ambient' : ''),
+      supplier: reqData.supplier || (isProduct ? reqData.franchisee : ''),
+      address: reqData.address || '',
+      companyAddress: reqData.address || '',
       franchisee: reqData.franchisee,
       requestType: reqData.requestType || 'New Store Halal Conversion',
       categoryTab: reqData.categoryTab || 'stores',
       date: new Date().toISOString().split('T')[0],
       openingDate: reqData.openingDate || new Date().toISOString().split('T')[0],
-      status: 'Pending',
-      requestedBy: reqData.requestedBy || currentUser?.fullName || 'Franchise Operations'
+      status: 'Submitted',
+      source: reqData.source || 'HFA KFC Admin',
+      requestedByName: reqData.requestedBy || currentUser?.fullName || 'Franchise Operations'
     };
 
     const tempId = String(Date.now());
     const tempReq = { ...payload, id: tempId };
     setRequests(prev => [tempReq, ...prev]);
+
+    const res = await api.createRequest(payload);
+    if (res?.data?._id || res?.data?.id) {
+      const realId = String(res.data._id || res.data.id);
+      setRequests(prev => prev.map(r => String(r.id) === tempId ? { ...res.data, id: realId } : r));
+    }
+
     toast.success(`New ${payload.requestType} request submitted`);
     return tempReq;
   };
