@@ -112,9 +112,9 @@ export const api = {
   deleteKfcUser: (id) => fetchJson(`/kfc-users/${id}`, { method: 'DELETE' }),
 
   // Auth
-  login: (username, password, recaptchaToken = '') => fetchJson('/auth/login', {
+  login: (username, password, turnstileToken = '') => fetchJson('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ username, password, recaptchaToken })
+    body: JSON.stringify({ username, password, turnstileToken })
   }),
 
   // Share Audit Outcome Sheet via Azure Email

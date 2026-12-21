@@ -189,8 +189,8 @@ export function KfcProvider({ children }) {
   };
 
   // Auth Functions
-  const login = async (username, password, recaptchaToken = '') => {
-    const res = await api.login(username, password, recaptchaToken);
+  const login = async (username, password, turnstileToken = '') => {
+    const res = await api.login(username, password, turnstileToken);
     if (res?.success && res?.data) {
       const user = {
         ...res.data,
