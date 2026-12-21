@@ -27,9 +27,11 @@ export default function RequestsPage() {
     openingDate: new Date().toISOString().split('T')[0]
   });
 
-  const storeRequests = requests.filter(r => !r.categoryTab || r.categoryTab === 'stores');
+  const isProdReq = (r) => r.categoryTab === 'products' || /product|ingredient/i.test(r.requestType || '') || Boolean(r.productName);
+  const isFranReq = (r) => r.categoryTab === 'franchise' || /franchise/i.test(r.requestType || '');
+  const storeRequests = requests.filter(r => !isProdReq(r) && !isFranReq(r));
   const franchiseRequests = [
-    ...requests.filter(r => r.categoryTab === 'franchise'),
+    ...requests.filter(r => isFranReq(r)),
     ...franchisees.slice(0, 12).map((f, i) => ({
       id: `fran-req-${f.id}`,
       branchCode: `FRN-${100 + i}`,
@@ -42,46 +44,15 @@ export default function RequestsPage() {
       status: i < 3 ? 'Pending' : 'Approved'
     }))
   ];
-  const productRequests = [
-    ...requests.filter(r => r.categoryTab === 'products'),
-    {
-      id: 'prod-req-1',
-      branchCode: 'PRD-8801',
-      storeName: 'Spicy Zinger Marinade Batch #44',
-      address: 'Telford UK Certified Facility (UK 4022 EC)',
-      franchisee: 'KFC UK Supply Chain QA',
-      requestType: 'New Ingredient Halal Clearance',
-      date: '2026-03-10',
-      openingDate: '2026-04-01',
-      status: 'Pending'
-    },
-    {
-      id: 'prod-req-2',
-      branchCode: 'PRD-8802',
-      storeName: 'Moy Park Fresh Halal 9-Piece Cuts',
-      address: 'Craigavon Poultry Plant (NI 9012 EC)',
-      franchisee: 'Moy Park Ltd',
-      requestType: 'Slaughterhouse Certificate Annual Renewal',
-      date: '2026-03-04',
-      openingDate: '2026-03-20',
-      status: 'Approved'
-    },
-    {
-      id: 'prod-req-3',
-      branchCode: 'PRD-8803',
-      storeName: '100% Rapeseed Frying Shortening Oil',
-      address: 'Cargill UK Refinery',
-      franchisee: 'KFC UK Central Procurement',
-      requestType: 'Supplier Specification Verification',
-      date: '2026-02-25',
-      openingDate: '2026-03-15',
-      status: 'Approved'
-    }
-  ];
+  const productRequests = requests.filter(r => isProdReq(r));
 
   const activeList = activeTab === 'stores' ? storeRequests : activeTab === 'franchise' ? franchiseRequests : productRequests;
 
-  const pendingCount = activeList.filter(r => r.status === 'Pending' || r.status?.toLowerCase().includes('pending')).length;
+  const isPendingStatus = (st) => {
+    const s = String(st || '').trim().toLowerCase();
+    return s === 'pending' || s.includes('pending') || s === 'submitted' || s === 'in review';
+  };
+  const pendingCount = activeList.filter(r => isPendingStatus(r.status)).length;
   const approvedCount = activeList.filter(r => r.status === 'Accepted' || r.status === 'Approved').length;
   const approvalPct = activeList.length > 0 ? Math.round((approvedCount / activeList.length) * 100) : 0;
 
@@ -90,11 +61,13 @@ export default function RequestsPage() {
     const matchesSearch =
       !q ||
       r.storeName?.toLowerCase().includes(q) ||
+      r.productName?.toLowerCase().includes(q) ||
+      r.productCode?.toLowerCase().includes(q) ||
       r.branchCode?.toLowerCase().includes(q) ||
       r.franchisee?.toLowerCase().includes(q) ||
       r.requestType?.toLowerCase().includes(q);
 
-    const normalizedStatus = (r.status === 'Accepted' || r.status === 'Approved') ? 'Approved' : (r.status === 'Pending' || r.status?.toLowerCase().includes('pending')) ? 'Pending' : r.status;
+    const normalizedStatus = (r.status === 'Accepted' || r.status === 'Approved') ? 'Approved' : isPendingStatus(r.status) ? 'Pending' : r.status;
     const matchesStatus = statusFilter === 'ALL' || normalizedStatus === statusFilter;
 
     return matchesSearch && matchesStatus;
@@ -281,11 +254,11 @@ export default function RequestsPage() {
                 paginated.map((req, idx) => (
                   <tr key={`req-row-${req.id}-${idx}`}>
                     <td>
-                      <span className="code-chip">{req.branchCode}</span>
+                      <span className="code-chip">{req.productCode || req.branchCode}</span>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{req.storeName}</div>
-                      <div style={{ fontSize: '11.5px', color: '#64748b' }}>{req.address}</div>
+                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{req.productName || req.storeName}</div>
+                      <div style={{ fontSize: '11.5px', color: '#64748b' }}>{req.companyAddress || req.address || (req.supplier ? `Supplier: ${req.supplier}` : '')}</div>
                     </td>
                     <td>
                       <div style={{ fontWeight: 600, color: '#1e293b' }}>{req.franchisee}</div>
@@ -303,9 +276,9 @@ export default function RequestsPage() {
                     </td>
                     <td>
                       {req.status === 'Accepted' || req.status === 'Approved' ? (
-                        <span className="badge badge-pass"><span className="badge-dot" /> Approved</span>
-                      ) : req.status === 'Pending' || req.status?.toLowerCase().includes('pending') ? (
-                        <span className="badge badge-warn"><span className="badge-dot" /> Pending Review</span>
+                        <span className="badge badge-pass"><span className="badge-dot" /> {req.hfaLogsheetRef ? `Accepted • ${req.hfaLogsheetRef}` : (req.status === 'Accepted' ? 'Accepted' : 'Approved')}</span>
+                      ) : isPendingStatus(req.status) ? (
+                        <span className="badge badge-warn"><span className="badge-dot" /> {req.hfaLogsheetRef ? `Logsheet ${req.hfaLogsheetRef}` : 'Pending Review'}</span>
                       ) : (
                         <span className="badge badge-fail"><span className="badge-dot" /> {req.status}</span>
                       )}
@@ -314,10 +287,10 @@ export default function RequestsPage() {
                       <ActionMenu
                         items={[
                           {
-                            label: 'Approve Request',
+                            label: isProdReq(req) ? 'Accept Product Request' : 'Approve Request',
                             icon: CheckCircle2,
                             color: '#059669',
-                            onClick: () => updateRequestStatus(req.id, 'Approved')
+                            onClick: () => updateRequestStatus(req.id, isProdReq(req) ? 'Accepted' : 'Approved')
                           },
                           {
                             label: 'Mark Pending Review',
