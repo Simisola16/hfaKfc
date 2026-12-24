@@ -15,6 +15,7 @@ import RequestsPage from './pages/RequestsPage';
 import FeedbackPage from './pages/FeedbackPage';
 import AppealsPage from './pages/AppealsPage';
 import CertificatesPage from './pages/CertificatesPage';
+import CertGenerator from './components/certgenerator';
 import UsersPage from './pages/UsersPage';
 import KfcUsersPage from './pages/KfcUsersPage';
 
@@ -80,6 +81,7 @@ export default function App() {
             <Route path="feedback" element={<FeedbackPage />} />
             <Route path="appeals" element={<AppealsPage />} />
             <Route path="certificates" element={<CertificatesPage />} />
+            <Route path="certgenerator" element={<CertGenerator />} />
             <Route path="users" element={<UsersPage />} />
             <Route path="kfc-users" element={<KfcUsersPage />} />
           </Route>

@@ -112,9 +112,9 @@ export const api = {
   deleteKfcUser: (id) => fetchJson(`/kfc-users/${id}`, { method: 'DELETE' }),
 
   // Auth
-  login: (username, password, recaptchaToken = '') => fetchJson('/auth/login', {
+  login: (username, password, turnstileToken = '') => fetchJson('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ username, password, recaptchaToken })
+    body: JSON.stringify({ username, password, turnstileToken })
   }),
 
   // Share Audit Outcome Sheet via Azure Email
@@ -129,7 +129,15 @@ export const api = {
     const query = new URLSearchParams(params).toString();
     return fetchJson(query ? `/map/logs?${query}` : '/map/logs');
   },
-  createMapLog: (data) => fetchJson('/map/logs', { method: 'POST', body: JSON.stringify(data) })
+  createMapLog: (data) => fetchJson('/map/logs', { method: 'POST', body: JSON.stringify(data) }),
+
+  // Protected Halal Certificates (Backend PDF + AWS S3)
+  generateCertificate: (data) => fetchJson('/certificates/generate', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  getCertificates: (storeIdNo = '') =>
+    fetchJson(storeIdNo ? `/certificates?storeIdNo=${encodeURIComponent(storeIdNo)}` : '/certificates')
 };
 
 export default api;
