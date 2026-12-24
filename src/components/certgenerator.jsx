@@ -340,12 +340,12 @@ export default function CertGenerator({ initialValues = {} }) {
 
       if (res?.success && res?.data) {
         setGeneratedCert(res.data);
-        toast.success('Protected Halal Certificate PDF generated and uploaded to AWS S3!');
+        toast.success('Halal Certificate PDF generated and saved successfully!');
       } else {
-        toast.error(res?.error || 'Failed to generate protected PDF.');
+        toast.error(res?.error || 'Failed to generate certificate PDF.');
       }
     } catch (err) {
-      toast.error(err?.message || 'Failed to generate protected certificate PDF.');
+      toast.error(err?.message || 'Failed to generate certificate PDF.');
     } finally {
       setIsGenerating(false);
     }
@@ -412,7 +412,7 @@ export default function CertGenerator({ initialValues = {} }) {
             }}
           >
             {isGenerating ? <Loader2 size={15} className="animate-spin" /> : <CloudUpload size={15} />}
-            <span>{isGenerating ? 'Generating Protected PDF...' : 'Generate Protected PDF (S3)'}</span>
+            <span>{isGenerating ? 'Generating PDF...' : 'Generate Certificate'}</span>
           </button>
           <button
             type="button"
@@ -590,8 +590,8 @@ export default function CertGenerator({ initialValues = {} }) {
                     gap: 4
                   }}
                 >
-                  <Lock size={12} />
-                  Protected PDF Stored ({generatedCert.sizeKB} KB)
+                  <ShieldCheck size={12} />
+                  Certificate PDF Ready ({generatedCert.sizeKB} KB)
                 </span>
                 <a
                   href={generatedCert.pdfUrl}

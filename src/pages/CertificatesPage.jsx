@@ -15,11 +15,13 @@ import {
   CheckCircle2,
   Clock,
   CloudUpload,
-  Lock,
   ExternalLink,
   Loader2,
   FileCheck2,
-  Edit3
+  Edit3,
+  Layers,
+  X,
+  AlertCircle
 } from 'lucide-react';
 
 function buildDefaultCompanyName(store, franchisees = []) {
@@ -86,6 +88,19 @@ export default function CertificatesPage() {
   const [latestIssued, setLatestIssued] = useState(null);
   const [issuedHistory, setIssuedHistory] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+
+  // Bulk Generate Modal state
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkScope, setBulkScope] = useState('certified');
+  const [bulkIssueInput, setBulkIssueInput] = useState(() => toDateInputValue(null, new Date()));
+  const [bulkExpiryInput, setBulkExpiryInput] = useState(() => {
+    const nextYr = new Date();
+    nextYr.setFullYear(nextYr.getFullYear() + 1);
+    return toDateInputValue(null, nextYr);
+  });
+  const [isBulkRunning, setIsBulkRunning] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState({ done: 0, total: 0, succeeded: 0, failed: 0 });
+  const [bulkErrors, setBulkErrors] = useState([]);
 
   useEffect(() => {
     const paramId = searchParams.get('storeId');
@@ -189,14 +204,85 @@ export default function CertificatesPage() {
       if (res?.success && res?.data) {
         setLatestIssued(res.data);
         setIssuedHistory((prev) => [res.data, ...prev]);
-        toast.success('Protected Halal Certificate PDF generated and stored securely!');
+        toast.success(`Certificate generated for ${currentStore.name}!`);
       } else {
-        toast.error(res?.error || 'Failed to generate protected certificate PDF.');
+        toast.error(res?.error || 'Failed to generate certificate PDF.');
       }
     } catch (err) {
-      toast.error(err?.message || 'Failed to generate protected certificate PDF.');
+      toast.error(err?.message || 'Failed to generate certificate PDF.');
     } finally {
       setIsGenerating(false);
+    }
+  };
+
+  const handleBulkGenerate = async () => {
+    const targetStores = bulkScope === 'certified' ? certifiedStores : stores;
+    if (targetStores.length === 0) {
+      toast.error('No stores available in the selected group.');
+      return;
+    }
+
+    const formattedIssue = formatCertificateDate(bulkIssueInput);
+    const formattedExpiry = formatCertificateDate(bulkExpiryInput);
+    if (!formattedIssue || !formattedExpiry) {
+      toast.error('Please select both Date Of Issue and Date Of Expiry.');
+      return;
+    }
+
+    setIsBulkRunning(true);
+    setBulkErrors([]);
+    setBulkProgress({ done: 0, total: targetStores.length, succeeded: 0, failed: 0 });
+
+    const BATCH_SIZE = 5;
+    let done = 0;
+    let succeeded = 0;
+    let failed = 0;
+    const allErrors = [];
+    const issuedBy = currentUser?.name || currentUser?.username || 'HFA Admin';
+
+    try {
+      for (let i = 0; i < targetStores.length; i += BATCH_SIZE) {
+        const batch = targetStores.slice(i, i + BATCH_SIZE).map((st) => ({
+          certificateNo: buildDefaultCertNo(st),
+          dateOfIssue: formattedIssue,
+          dateOfExpiry: formattedExpiry,
+          companyName: buildDefaultCompanyName(st, franchisees),
+          storeAddress: buildDefaultStoreAddress(st) || st.name || 'United Kingdom',
+          storeIdNo: String(st.branchCode || st.id || ''),
+          issuedBy
+        }));
+
+        try {
+          const res = await api.generateBulkCertificates({ items: batch, issuedBy });
+          if (res?.success && res?.data) {
+            succeeded += res.data.generatedCount || 0;
+            failed += res.data.failedCount || 0;
+            if (Array.isArray(res.data.failed) && res.data.failed.length > 0) {
+              allErrors.push(...res.data.failed);
+            }
+          } else {
+            failed += batch.length;
+            allErrors.push({ storeIdNo: 'Batch', error: res?.error || 'Batch request failed' });
+          }
+        } catch (batchErr) {
+          failed += batch.length;
+          allErrors.push({ storeIdNo: 'Batch', error: batchErr?.message || 'Network error' });
+        }
+
+        done += batch.length;
+        setBulkProgress({ done, total: targetStores.length, succeeded, failed });
+        setBulkErrors([...allErrors]);
+      }
+
+      if (succeeded > 0) {
+        toast.success(`Generated ${succeeded} certificate${succeeded === 1 ? '' : 's'} successfully!`);
+        loadStoreCertificates(currentStore.branchCode || currentStore.id);
+      }
+      if (failed > 0) {
+        toast.error(`${failed} store${failed === 1 ? '' : 's'} failed to generate.`);
+      }
+    } finally {
+      setIsBulkRunning(false);
     }
   };
 
@@ -208,7 +294,7 @@ export default function CertificatesPage() {
           <h1 className="dash-title">Certificate List</h1>
           <div className="dash-subtitle">
             <span>
-              {certifiedStores.length} certified KFC stores &bull; Official edit-protected PDF generator
+              {certifiedStores.length} certified KFC stores &bull; Official HFA Halal Certificate generator
             </span>
           </div>
         </div>
@@ -217,12 +303,27 @@ export default function CertificatesPage() {
           <button
             type="button"
             onClick={handleGenerateProtectedPdf}
-            disabled={isGenerating}
+            disabled={isGenerating || isBulkRunning}
             className="btn btn-primary btn-sm"
             style={{ height: 36, padding: '0 16px', backgroundColor: '#1b7a43', borderColor: '#1b7a43' }}
           >
             {isGenerating ? <Loader2 size={15} className="animate-spin" /> : <CloudUpload size={15} />}
-            <span>{isGenerating ? 'Generating Protected PDF...' : 'Generate Protected PDF'}</span>
+            <span>{isGenerating ? 'Generating...' : 'Generate Certificate'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setBulkProgress({ done: 0, total: 0, succeeded: 0, failed: 0 });
+              setBulkErrors([]);
+              setShowBulkModal(true);
+            }}
+            disabled={isGenerating || isBulkRunning}
+            className="btn btn-secondary btn-sm"
+            style={{ height: 36, padding: '0 14px', borderColor: '#1b7a43', color: '#1b7a43', fontWeight: 700 }}
+          >
+            <Layers size={15} />
+            <span>Generate All Certificates</span>
           </button>
 
           {latestIssued?.pdfUrl && (
@@ -403,7 +504,7 @@ export default function CertificatesPage() {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 700, fontSize: 13.5, color: '#0f172a' }}>
                 <Edit3 size={15} color="#1b7a43" />
-                <span>Editable Certificate Details (Only 6 Fields)</span>
+                <span>Editable Certificate Details — {currentStore.name}</span>
               </div>
               <span
                 style={{
@@ -418,8 +519,8 @@ export default function CertificatesPage() {
                   gap: 4
                 }}
               >
-                <Lock size={11} />
-                Edit-Protected PDF &bull; Private S3
+                <FileCheck2 size={11} />
+                Official HFA Certificate
               </span>
             </div>
 
@@ -502,7 +603,7 @@ export default function CertificatesPage() {
               <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #f1f5f9' }}>
                 <div style={{ fontSize: 11.5, fontWeight: 700, color: '#475569', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
                   <FileCheck2 size={13} color="#1b7a43" />
-                  <span>Issued Protected PDFs for Store #{currentStore.branchCode}</span>
+                  <span>Issued Certificates for Store #{currentStore.branchCode}</span>
                 </div>
                 {loadingHistory ? (
                   <div style={{ fontSize: 12, color: '#64748b' }}>Loading issued certificates...</div>
@@ -543,7 +644,7 @@ export default function CertificatesPage() {
                             textDecoration: 'none'
                           }}
                         >
-                          <Lock size={12} />
+                          <FileCheck2 size={12} />
                           <span>View PDF</span>
                           <ExternalLink size={12} />
                         </a>
@@ -569,6 +670,175 @@ export default function CertificatesPage() {
           </div>
         </div>
       </div>
+
+      {/* Bulk Generate Certificates Modal */}
+      {showBulkModal && (
+        <div
+          className="modal-backdrop no-print"
+          onClick={() => {
+            if (!isBulkRunning) setShowBulkModal(false);
+          }}
+        >
+          <div
+            className="modal-panel"
+            style={{ maxWidth: 480, width: '92%', padding: '22px' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Layers size={18} color="#1b7a43" />
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
+                  Generate All Certificates
+                </h2>
+              </div>
+              {!isBulkRunning && (
+                <button
+                  type="button"
+                  onClick={() => setShowBulkModal(false)}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', padding: 4 }}
+                  aria-label="Close"
+                >
+                  <X size={18} />
+                </button>
+              )}
+            </div>
+
+            <p style={{ fontSize: 12.5, color: '#475569', margin: '0 0 16px 0', lineHeight: 1.5 }}>
+              Generate official HFA Halal Certificates with unique QR codes for every store in the selected group at once.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 6 }}>
+                  Stores to Include
+                </div>
+                <div className="segmented-tabs" style={{ width: '100%' }}>
+                  <button
+                    type="button"
+                    disabled={isBulkRunning}
+                    onClick={() => setBulkScope('certified')}
+                    className={`segmented-tab ${bulkScope === 'certified' ? 'active' : ''}`}
+                    style={{ flex: 1, justifyContent: 'center', fontSize: 12 }}
+                  >
+                    Certified Stores ({certifiedStores.length})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBulkRunning}
+                    onClick={() => setBulkScope('all')}
+                    className={`segmented-tab ${bulkScope === 'all' ? 'active' : ''}`}
+                    style={{ flex: 1, justifyContent: 'center', fontSize: 12 }}
+                  >
+                    All Stores ({stores.length})
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155' }}>
+                  Date Of Issue
+                  <input
+                    type="date"
+                    disabled={isBulkRunning}
+                    value={bulkIssueInput}
+                    onChange={(e) => setBulkIssueInput(e.target.value)}
+                    className="form-input"
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155' }}>
+                  Date Of Expiry
+                  <input
+                    type="date"
+                    disabled={isBulkRunning}
+                    value={bulkExpiryInput}
+                    onChange={(e) => setBulkExpiryInput(e.target.value)}
+                    className="form-input"
+                  />
+                </label>
+              </div>
+
+              {bulkProgress.total > 0 && (
+                <div
+                  style={{
+                    padding: '12px',
+                    borderRadius: 10,
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, color: '#0f172a', marginBottom: 6 }}>
+                    <span>
+                      {isBulkRunning
+                        ? `Generating ${bulkProgress.done} of ${bulkProgress.total}...`
+                        : `Completed ${bulkProgress.done} of ${bulkProgress.total}`}
+                    </span>
+                    <span style={{ color: '#1b7a43' }}>
+                      {Math.round((bulkProgress.done / bulkProgress.total) * 100)}%
+                    </span>
+                  </div>
+                  <div style={{ width: '100%', height: 8, background: '#e2e8f0', borderRadius: 999, overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${Math.round((bulkProgress.done / bulkProgress.total) * 100)}%`,
+                        height: '100%',
+                        background: '#1b7a43',
+                        transition: 'width 0.25s ease'
+                      }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', gap: 14, fontSize: 11.5, marginTop: 8 }}>
+                    <span style={{ color: '#15803d', fontWeight: 600 }}>
+                      Succeeded: {bulkProgress.succeeded}
+                    </span>
+                    {bulkProgress.failed > 0 && (
+                      <span style={{ color: '#dc2626', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <AlertCircle size={12} />
+                        Failed: {bulkProgress.failed}
+                      </span>
+                    )}
+                  </div>
+                  {bulkErrors.length > 0 && (
+                    <div style={{ marginTop: 8, maxHeight: 90, overflowY: 'auto', fontSize: 11, color: '#b91c1c' }}>
+                      {bulkErrors.slice(0, 5).map((e, i) => (
+                        <div key={i}>
+                          Store {e.storeIdNo}: {e.error}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
+                <button
+                  type="button"
+                  disabled={isBulkRunning}
+                  onClick={() => setShowBulkModal(false)}
+                  className="btn btn-secondary btn-sm"
+                  style={{ height: 36, padding: '0 14px' }}
+                >
+                  {bulkProgress.total > 0 && !isBulkRunning ? 'Done' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isBulkRunning}
+                  onClick={handleBulkGenerate}
+                  className="btn btn-primary btn-sm"
+                  style={{ height: 36, padding: '0 16px', backgroundColor: '#1b7a43', borderColor: '#1b7a43' }}
+                >
+                  {isBulkRunning ? <Loader2 size={15} className="animate-spin" /> : <Layers size={15} />}
+                  <span>
+                    {isBulkRunning
+                      ? 'Generating...'
+                      : `Generate ${(bulkScope === 'certified' ? certifiedStores : stores).length} Certificates`}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
