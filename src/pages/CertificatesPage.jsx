@@ -5,7 +5,9 @@ import { useKfc } from '../context/KfcContext';
 import api from '../lib/api';
 import {
   HfaCertificateDocument,
-  buildCertificateVerifyUrl
+  buildCertificateVerifyUrl,
+  toDateInputValue,
+  formatCertificateDate
 } from '../components/certgenerator';
 import {
   Printer,
@@ -20,10 +22,16 @@ import {
   Edit3
 } from 'lucide-react';
 
-function buildDefaultCompanyName(store) {
-  const fran = String(store?.franchisee || '').trim();
+function buildDefaultCompanyName(store, franchisees = []) {
+  let fran = String(store?.franchisee || store?.franchiseeName || '').trim();
+  if (!fran && store?.franchiseeId && Array.isArray(franchisees)) {
+    const match = franchisees.find(
+      (f) => String(f.id) === String(store.franchiseeId) || String(f._id) === String(store.franchiseeId)
+    );
+    if (match?.name) fran = String(match.name).trim();
+  }
   if (!fran) return 'Kentucky Fried Chicken';
-  if (/kentucky fried chicken|kfc/i.test(fran)) return fran;
+  if (/\bt\/a\b/i.test(fran)) return fran;
   return `${fran} t/a Kentucky Fried Chicken`;
 }
 
@@ -51,7 +59,7 @@ function formatLongDate(dateObj) {
 }
 
 export default function CertificatesPage() {
-  const { stores, currentUser } = useKfc();
+  const { stores, franchisees, currentUser } = useKfc();
   const [searchParams] = useSearchParams();
 
   const certifiedStores = stores.filter((s) => s.status === 'Passed' || s.halalCertified);
@@ -63,13 +71,16 @@ export default function CertificatesPage() {
     return String(certifiedStores[0]?.id || stores[0]?.id || '1');
   });
 
-  // Strictly the 6 editable official certificate fields
+  // Strictly the 6 editable official certificate fields (dates backed by native date pickers)
   const [certificateNo, setCertificateNo] = useState('');
-  const [dateOfIssue, setDateOfIssue] = useState('');
-  const [dateOfExpiry, setDateOfExpiry] = useState('');
+  const [dateOfIssueInput, setDateOfIssueInput] = useState('');
+  const [dateOfExpiryInput, setDateOfExpiryInput] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [storeAddress, setStoreAddress] = useState('');
   const [storeIdNo, setStoreIdNo] = useState('');
+
+  const dateOfIssue = formatCertificateDate(dateOfIssueInput);
+  const dateOfExpiry = formatCertificateDate(dateOfExpiryInput);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [latestIssued, setLatestIssued] = useState(null);
@@ -136,14 +147,14 @@ export default function CertificatesPage() {
     nextYear.setFullYear(today.getFullYear() + 1);
 
     setCertificateNo(buildDefaultCertNo(currentStore));
-    setDateOfIssue(currentStore.lastAuditDate || formatLongDate(today));
-    setDateOfExpiry(currentStore.nextAuditDueDate || formatLongDate(nextYear));
-    setCompanyName(buildDefaultCompanyName(currentStore));
+    setDateOfIssueInput(toDateInputValue(currentStore.lastAuditDate, today));
+    setDateOfExpiryInput(toDateInputValue(currentStore.nextAuditDueDate, nextYear));
+    setCompanyName(buildDefaultCompanyName(currentStore, franchisees));
     setStoreAddress(buildDefaultStoreAddress(currentStore));
     setStoreIdNo(String(currentStore.branchCode || currentStore.id || ''));
 
     loadStoreCertificates(currentStore.branchCode || currentStore.id);
-  }, [currentStore, loadStoreCertificates]);
+  }, [currentStore, franchisees, loadStoreCertificates]);
 
   if (!currentStore) return null;
 
@@ -433,9 +444,9 @@ export default function CertificatesPage() {
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155' }}>
                 Date Of Issue
                 <input
-                  type="text"
-                  value={dateOfIssue}
-                  onChange={(e) => setDateOfIssue(e.target.value)}
+                  type="date"
+                  value={dateOfIssueInput}
+                  onChange={(e) => setDateOfIssueInput(e.target.value)}
                   className="form-input"
                   style={{ fontSize: 12.5 }}
                 />
@@ -444,9 +455,9 @@ export default function CertificatesPage() {
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155' }}>
                 Date Of Expiry
                 <input
-                  type="text"
-                  value={dateOfExpiry}
-                  onChange={(e) => setDateOfExpiry(e.target.value)}
+                  type="date"
+                  value={dateOfExpiryInput}
+                  onChange={(e) => setDateOfExpiryInput(e.target.value)}
                   className="form-input"
                   style={{ fontSize: 12.5 }}
                 />
