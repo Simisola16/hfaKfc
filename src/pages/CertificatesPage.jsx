@@ -89,6 +89,17 @@ export default function CertificatesPage() {
   const [issuedHistory, setIssuedHistory] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
+  // Single Store Generate Modal state
+  const [showSingleModal, setShowSingleModal] = useState(false);
+  const [modalStoreSearch, setModalStoreSearch] = useState('');
+  const [modalStoreId, setModalStoreId] = useState('');
+  const [modalCertNo, setModalCertNo] = useState('');
+  const [modalIssueInput, setModalIssueInput] = useState('');
+  const [modalExpiryInput, setModalExpiryInput] = useState('');
+  const [modalCompanyName, setModalCompanyName] = useState('');
+  const [modalStoreAddress, setModalStoreAddress] = useState('');
+  const [modalStoreIdNo, setModalStoreIdNo] = useState('');
+
   // Bulk Generate Modal state
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [bulkScope, setBulkScope] = useState('certified');
@@ -176,35 +187,73 @@ export default function CertificatesPage() {
   const isCertified = currentStore.status === 'Passed' || currentStore.halalCertified;
   const previewQrUrl = latestIssued?.pdfUrl || buildCertificateVerifyUrl('PREVIEW');
 
-  const handleGenerateProtectedPdf = async () => {
+  const populateSingleModalForStore = useCallback(
+    (storeObj) => {
+      if (!storeObj) return;
+      const today = new Date();
+      const nextYear = new Date(today);
+      nextYear.setFullYear(today.getFullYear() + 1);
+
+      setModalStoreId(String(storeObj.id));
+      setModalCertNo(buildDefaultCertNo(storeObj));
+      setModalIssueInput(toDateInputValue(storeObj.lastAuditDate, today));
+      setModalExpiryInput(toDateInputValue(storeObj.nextAuditDueDate, nextYear));
+      setModalCompanyName(buildDefaultCompanyName(storeObj, franchisees));
+      setModalStoreAddress(buildDefaultStoreAddress(storeObj));
+      setModalStoreIdNo(String(storeObj.branchCode || storeObj.id || ''));
+    },
+    [franchisees]
+  );
+
+  const openSingleGenerateModal = () => {
+    setModalStoreSearch('');
+    populateSingleModalForStore(currentStore);
+    setShowSingleModal(true);
+  };
+
+  const handleConfirmSingleGenerate = async () => {
+    const formattedIssue = formatCertificateDate(modalIssueInput);
+    const formattedExpiry = formatCertificateDate(modalExpiryInput);
     if (
-      !certificateNo.trim() ||
-      !dateOfIssue.trim() ||
-      !dateOfExpiry.trim() ||
-      !companyName.trim() ||
-      !storeAddress.trim() ||
-      !storeIdNo.trim()
+      !modalCertNo.trim() ||
+      !formattedIssue ||
+      !formattedExpiry ||
+      !modalCompanyName.trim() ||
+      !modalStoreAddress.trim() ||
+      !modalStoreIdNo.trim()
     ) {
-      toast.error('Please fill in all 6 editable certificate fields.');
+      toast.error('Please select a store and fill in all 6 certificate fields.');
       return;
     }
+
+    const chosenStore = stores.find((s) => String(s.id) === String(modalStoreId));
 
     setIsGenerating(true);
     try {
       const res = await api.generateCertificate({
-        certificateNo: certificateNo.trim(),
-        dateOfIssue: dateOfIssue.trim(),
-        dateOfExpiry: dateOfExpiry.trim(),
-        companyName: companyName.trim(),
-        storeAddress: storeAddress.trim(),
-        storeIdNo: storeIdNo.trim(),
+        certificateNo: modalCertNo.trim(),
+        dateOfIssue: formattedIssue,
+        dateOfExpiry: formattedExpiry,
+        companyName: modalCompanyName.trim(),
+        storeAddress: modalStoreAddress.trim(),
+        storeIdNo: modalStoreIdNo.trim(),
         issuedBy: currentUser?.name || currentUser?.username || 'HFA Admin'
       });
 
       if (res?.success && res?.data) {
+        if (chosenStore && String(chosenStore.id) !== String(selectedStoreId)) {
+          setSelectedStoreId(String(chosenStore.id));
+        }
+        setCertificateNo(modalCertNo.trim());
+        setDateOfIssueInput(modalIssueInput);
+        setDateOfExpiryInput(modalExpiryInput);
+        setCompanyName(modalCompanyName.trim());
+        setStoreAddress(modalStoreAddress.trim());
+        setStoreIdNo(modalStoreIdNo.trim());
         setLatestIssued(res.data);
-        setIssuedHistory((prev) => [res.data, ...prev]);
-        toast.success(`Certificate generated for ${currentStore.name}!`);
+        setIssuedHistory((prev) => [res.data, ...prev.filter((c) => c.uniqueToken !== res.data.uniqueToken)]);
+        setShowSingleModal(false);
+        toast.success(`Certificate generated for ${chosenStore?.name || modalStoreIdNo}!`);
       } else {
         toast.error(res?.error || 'Failed to generate certificate PDF.');
       }
@@ -302,7 +351,7 @@ export default function CertificatesPage() {
         <div className="dash-controls" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
             type="button"
-            onClick={handleGenerateProtectedPdf}
+            onClick={openSingleGenerateModal}
             disabled={isGenerating || isBulkRunning}
             className="btn btn-primary btn-sm"
             style={{ height: 36, padding: '0 16px', backgroundColor: '#1b7a43', borderColor: '#1b7a43' }}
@@ -671,23 +720,254 @@ export default function CertificatesPage() {
         </div>
       </div>
 
+      {/* Single Store Generate Certificate Modal */}
+      {showSingleModal && (
+        <div
+          className="modal-backdrop no-print"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.58)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 1000
+          }}
+          onClick={() => {
+            if (!isGenerating) setShowSingleModal(false);
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '16px',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 25px 60px rgba(15, 23, 42, 0.28)',
+              maxWidth: 560,
+              width: '100%',
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              padding: '24px',
+              color: '#0f172a'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, paddingBottom: 12, borderBottom: '1px solid #f1f5f9' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <CloudUpload size={18} color="#1b7a43" />
+                <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, color: '#0f172a' }}>
+                  Generate Certificate for Store
+                </h2>
+              </div>
+              {!isGenerating && (
+                <button
+                  type="button"
+                  onClick={() => setShowSingleModal(false)}
+                  style={{ background: '#f1f5f9', border: 'none', borderRadius: 8, cursor: 'pointer', color: '#475569', padding: 6, display: 'flex' }}
+                  aria-label="Close"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+              {/* Search + Choose Store */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <label style={{ fontSize: 12, fontWeight: 700, color: '#1e293b' }}>
+                  Select KFC Store
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <Search size={14} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                  <input
+                    type="text"
+                    placeholder="Filter stores by name, branch code, or franchisee..."
+                    value={modalStoreSearch}
+                    onChange={(e) => setModalStoreSearch(e.target.value)}
+                    disabled={isGenerating}
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px 8px 32px',
+                      borderRadius: 9,
+                      border: '1px solid #cbd5e1',
+                      backgroundColor: '#f8fafc',
+                      fontSize: 12.5,
+                      color: '#0f172a',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+                <select
+                  value={modalStoreId}
+                  disabled={isGenerating}
+                  onChange={(e) => {
+                    const chosen = stores.find((s) => String(s.id) === String(e.target.value));
+                    if (chosen) populateSingleModalForStore(chosen);
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '9px 12px',
+                    borderRadius: 9,
+                    border: '1px solid #1b7a43',
+                    backgroundColor: '#ffffff',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: '#0f172a',
+                    boxSizing: 'border-box'
+                  }}
+                >
+                  {stores
+                    .filter((s) => {
+                      const q = modalStoreSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        s.name?.toLowerCase().includes(q) ||
+                        String(s.branchCode || '').toLowerCase().includes(q) ||
+                        s.franchisee?.toLowerCase().includes(q) ||
+                        s.postcode?.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((s) => (
+                      <option key={s.id} value={String(s.id)}>
+                        #{s.branchCode} — {s.name} ({s.franchisee || 'KFC'})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              {/* 6 Editable Fields */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155', gridColumn: '1 / -1' }}>
+                  Certificate No
+                  <input
+                    type="text"
+                    disabled={isGenerating}
+                    value={modalCertNo}
+                    onChange={(e) => setModalCertNo(e.target.value)}
+                    style={{ width: '100%', padding: '8px 11px', borderRadius: 9, border: '1px solid #cbd5e1', backgroundColor: '#ffffff', fontSize: 12.5, color: '#0f172a', boxSizing: 'border-box' }}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155' }}>
+                  Date Of Issue
+                  <input
+                    type="date"
+                    disabled={isGenerating}
+                    value={modalIssueInput}
+                    onChange={(e) => setModalIssueInput(e.target.value)}
+                    style={{ width: '100%', padding: '8px 11px', borderRadius: 9, border: '1px solid #cbd5e1', backgroundColor: '#ffffff', fontSize: 12.5, color: '#0f172a', boxSizing: 'border-box' }}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155' }}>
+                  Date Of Expiry
+                  <input
+                    type="date"
+                    disabled={isGenerating}
+                    value={modalExpiryInput}
+                    onChange={(e) => setModalExpiryInput(e.target.value)}
+                    style={{ width: '100%', padding: '8px 11px', borderRadius: 9, border: '1px solid #cbd5e1', backgroundColor: '#ffffff', fontSize: 12.5, color: '#0f172a', boxSizing: 'border-box' }}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155', gridColumn: '1 / -1' }}>
+                  Company Name
+                  <input
+                    type="text"
+                    disabled={isGenerating}
+                    value={modalCompanyName}
+                    onChange={(e) => setModalCompanyName(e.target.value)}
+                    style={{ width: '100%', padding: '8px 11px', borderRadius: 9, border: '1px solid #cbd5e1', backgroundColor: '#ffffff', fontSize: 12.5, color: '#0f172a', boxSizing: 'border-box' }}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155', gridColumn: '1 / -1' }}>
+                  Store Address
+                  <input
+                    type="text"
+                    disabled={isGenerating}
+                    value={modalStoreAddress}
+                    onChange={(e) => setModalStoreAddress(e.target.value)}
+                    style={{ width: '100%', padding: '8px 11px', borderRadius: 9, border: '1px solid #cbd5e1', backgroundColor: '#ffffff', fontSize: 12.5, color: '#0f172a', boxSizing: 'border-box' }}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155' }}>
+                  Store ID No
+                  <input
+                    type="text"
+                    disabled={isGenerating}
+                    value={modalStoreIdNo}
+                    onChange={(e) => setModalStoreIdNo(e.target.value)}
+                    style={{ width: '100%', padding: '8px 11px', borderRadius: 9, border: '1px solid #cbd5e1', backgroundColor: '#ffffff', fontSize: 12.5, color: '#0f172a', boxSizing: 'border-box' }}
+                  />
+                </label>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8, paddingTop: 12, borderTop: '1px solid #f1f5f9' }}>
+                <button
+                  type="button"
+                  disabled={isGenerating}
+                  onClick={() => setShowSingleModal(false)}
+                  className="btn btn-secondary btn-sm"
+                  style={{ height: 38, padding: '0 16px' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isGenerating}
+                  onClick={handleConfirmSingleGenerate}
+                  className="btn btn-primary btn-sm"
+                  style={{ height: 38, padding: '0 18px', backgroundColor: '#1b7a43', borderColor: '#1b7a43' }}
+                >
+                  {isGenerating ? <Loader2 size={15} className="animate-spin" /> : <CloudUpload size={15} />}
+                  <span>{isGenerating ? 'Generating...' : 'Generate Certificate'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Bulk Generate Certificates Modal */}
       {showBulkModal && (
         <div
           className="modal-backdrop no-print"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.58)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 1000
+          }}
           onClick={() => {
             if (!isBulkRunning) setShowBulkModal(false);
           }}
         >
           <div
-            className="modal-panel"
-            style={{ maxWidth: 480, width: '92%', padding: '22px' }}
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '16px',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 25px 60px rgba(15, 23, 42, 0.28)',
+              maxWidth: 490,
+              width: '100%',
+              padding: '24px',
+              color: '#0f172a'
+            }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingBottom: 12, borderBottom: '1px solid #f1f5f9' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Layers size={18} color="#1b7a43" />
-                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
+                <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, color: '#0f172a' }}>
                   Generate All Certificates
                 </h2>
               </div>
@@ -695,21 +975,21 @@ export default function CertificatesPage() {
                 <button
                   type="button"
                   onClick={() => setShowBulkModal(false)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', padding: 4 }}
+                  style={{ background: '#f1f5f9', border: 'none', borderRadius: 8, cursor: 'pointer', color: '#475569', padding: 6, display: 'flex' }}
                   aria-label="Close"
                 >
-                  <X size={18} />
+                  <X size={16} />
                 </button>
               )}
             </div>
 
-            <p style={{ fontSize: 12.5, color: '#475569', margin: '0 0 16px 0', lineHeight: 1.5 }}>
+            <p style={{ fontSize: 13, color: '#475569', margin: '0 0 16px 0', lineHeight: 1.55 }}>
               Generate official HFA Halal Certificates with unique QR codes for every store in the selected group at once.
             </p>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#1e293b', marginBottom: 6 }}>
                   Stores to Include
                 </div>
                 <div className="segmented-tabs" style={{ width: '100%' }}>
@@ -718,7 +998,7 @@ export default function CertificatesPage() {
                     disabled={isBulkRunning}
                     onClick={() => setBulkScope('certified')}
                     className={`segmented-tab ${bulkScope === 'certified' ? 'active' : ''}`}
-                    style={{ flex: 1, justifyContent: 'center', fontSize: 12 }}
+                    style={{ flex: 1, justifyContent: 'center', fontSize: 12.5 }}
                   >
                     Certified Stores ({certifiedStores.length})
                   </button>
@@ -727,33 +1007,51 @@ export default function CertificatesPage() {
                     disabled={isBulkRunning}
                     onClick={() => setBulkScope('all')}
                     className={`segmented-tab ${bulkScope === 'all' ? 'active' : ''}`}
-                    style={{ flex: 1, justifyContent: 'center', fontSize: 12 }}
+                    style={{ flex: 1, justifyContent: 'center', fontSize: 12.5 }}
                   >
                     All Stores ({stores.length})
                   </button>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, fontWeight: 600, color: '#334155' }}>
                   Date Of Issue
                   <input
                     type="date"
                     disabled={isBulkRunning}
                     value={bulkIssueInput}
                     onChange={(e) => setBulkIssueInput(e.target.value)}
-                    className="form-input"
+                    style={{
+                      width: '100%',
+                      padding: '9px 11px',
+                      borderRadius: 9,
+                      border: '1px solid #cbd5e1',
+                      backgroundColor: '#ffffff',
+                      fontSize: 13,
+                      color: '#0f172a',
+                      boxSizing: 'border-box'
+                    }}
                   />
                 </label>
 
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: '#334155' }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, fontWeight: 600, color: '#334155' }}>
                   Date Of Expiry
                   <input
                     type="date"
                     disabled={isBulkRunning}
                     value={bulkExpiryInput}
                     onChange={(e) => setBulkExpiryInput(e.target.value)}
-                    className="form-input"
+                    style={{
+                      width: '100%',
+                      padding: '9px 11px',
+                      borderRadius: 9,
+                      border: '1px solid #cbd5e1',
+                      backgroundColor: '#ffffff',
+                      fontSize: 13,
+                      color: '#0f172a',
+                      boxSizing: 'border-box'
+                    }}
                   />
                 </label>
               </div>
