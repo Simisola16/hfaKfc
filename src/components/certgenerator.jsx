@@ -57,6 +57,12 @@ export function toDateInputValue(raw, fallbackDate = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+export function getDefaultExpiryDateInput(issueRaw = null) {
+  const issueIso = toDateInputValue(issueRaw, new Date());
+  const issueYear = Number(issueIso.slice(0, 4)) || new Date().getFullYear();
+  return `${issueYear + 1}-02-15`;
+}
+
 export function formatCertificateDate(raw) {
   if (!raw) return '';
   const str = String(raw).trim();
@@ -297,10 +303,12 @@ export default function CertGenerator({ initialValues = {} }) {
     initialValues.certificateNo || 'KFC-1ST/BU/300125/QR8713'
   );
   const [dateOfIssueInput, setDateOfIssueInput] = useState(() =>
-    toDateInputValue(initialValues.dateOfIssue || '2025-01-30')
+    toDateInputValue(initialValues.dateOfIssue, new Date())
   );
   const [dateOfExpiryInput, setDateOfExpiryInput] = useState(() =>
-    toDateInputValue(initialValues.dateOfExpiry || '2026-02-15')
+    initialValues.dateOfExpiry
+      ? toDateInputValue(initialValues.dateOfExpiry)
+      : getDefaultExpiryDateInput(initialValues.dateOfIssue)
   );
   const dateOfIssue = useMemo(() => formatCertificateDate(dateOfIssueInput), [dateOfIssueInput]);
   const dateOfExpiry = useMemo(() => formatCertificateDate(dateOfExpiryInput), [dateOfExpiryInput]);

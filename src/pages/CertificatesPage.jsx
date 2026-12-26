@@ -7,6 +7,7 @@ import {
   HfaCertificateDocument,
   buildCertificateVerifyUrl,
   toDateInputValue,
+  getDefaultExpiryDateInput,
   formatCertificateDate
 } from '../components/certgenerator';
 import {
@@ -32,12 +33,9 @@ function buildDefaultCompanyName(store, franchisees = []) {
     );
     if (match?.name) fran = String(match.name).trim();
   }
-  const storeName = String(store?.name || '').trim();
-  // Replace generic "Company" placeholder (or blank franchisee) with the store name
-  const entityName = !fran || /^company$/i.test(fran) ? storeName : fran;
-  if (!entityName) return 'Kentucky Fried Chicken';
-  if (/\bt\/a\b/i.test(entityName)) return entityName;
-  return `${entityName} t/a Kentucky Fried Chicken`;
+  if (!fran) return 'Kentucky Fried Chicken';
+  if (/\bt\/a\b/i.test(fran)) return fran;
+  return `${fran} t/a Kentucky Fried Chicken`;
 }
 
 function buildDefaultStoreAddress(store) {
@@ -107,11 +105,7 @@ export default function CertificatesPage() {
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [bulkScope, setBulkScope] = useState('certified');
   const [bulkIssueInput, setBulkIssueInput] = useState(() => toDateInputValue(null, new Date()));
-  const [bulkExpiryInput, setBulkExpiryInput] = useState(() => {
-    const nextYr = new Date();
-    nextYr.setFullYear(nextYr.getFullYear() + 1);
-    return toDateInputValue(null, nextYr);
-  });
+  const [bulkExpiryInput, setBulkExpiryInput] = useState(() => getDefaultExpiryDateInput());
   const [isBulkRunning, setIsBulkRunning] = useState(false);
   const [bulkProgress, setBulkProgress] = useState({ done: 0, total: 0, succeeded: 0, failed: 0 });
   const [bulkErrors, setBulkErrors] = useState([]);
@@ -172,12 +166,11 @@ export default function CertificatesPage() {
   useEffect(() => {
     if (!currentStore) return;
     const today = new Date();
-    const nextYear = new Date(today);
-    nextYear.setFullYear(today.getFullYear() + 1);
+    const issueIso = toDateInputValue(currentStore.lastAuditDate, today);
 
     setCertificateNo(buildDefaultCertNo(currentStore));
-    setDateOfIssueInput(toDateInputValue(currentStore.lastAuditDate, today));
-    setDateOfExpiryInput(toDateInputValue(currentStore.nextAuditDueDate, nextYear));
+    setDateOfIssueInput(issueIso);
+    setDateOfExpiryInput(getDefaultExpiryDateInput(issueIso));
     setCompanyName(buildDefaultCompanyName(currentStore, franchisees));
     setStoreAddress(buildDefaultStoreAddress(currentStore));
     setStoreIdNo(String(currentStore.branchCode || currentStore.id || ''));
@@ -194,13 +187,12 @@ export default function CertificatesPage() {
     (storeObj) => {
       if (!storeObj) return;
       const today = new Date();
-      const nextYear = new Date(today);
-      nextYear.setFullYear(today.getFullYear() + 1);
+      const issueIso = toDateInputValue(storeObj.lastAuditDate, today);
 
       setModalStoreId(String(storeObj.id));
       setModalCertNo(buildDefaultCertNo(storeObj));
-      setModalIssueInput(toDateInputValue(storeObj.lastAuditDate, today));
-      setModalExpiryInput(toDateInputValue(storeObj.nextAuditDueDate, nextYear));
+      setModalIssueInput(issueIso);
+      setModalExpiryInput(getDefaultExpiryDateInput(issueIso));
       setModalCompanyName(buildDefaultCompanyName(storeObj, franchisees));
       setModalStoreAddress(buildDefaultStoreAddress(storeObj));
       setModalStoreIdNo(String(storeObj.branchCode || storeObj.id || ''));
