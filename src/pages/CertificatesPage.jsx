@@ -32,9 +32,12 @@ function buildDefaultCompanyName(store, franchisees = []) {
     );
     if (match?.name) fran = String(match.name).trim();
   }
-  if (!fran) return 'Kentucky Fried Chicken';
-  if (/\bt\/a\b/i.test(fran)) return fran;
-  return `${fran} t/a Kentucky Fried Chicken`;
+  const storeName = String(store?.name || '').trim();
+  // Replace generic "Company" placeholder (or blank franchisee) with the store name
+  const entityName = !fran || /^company$/i.test(fran) ? storeName : fran;
+  if (!entityName) return 'Kentucky Fried Chicken';
+  if (/\bt\/a\b/i.test(entityName)) return entityName;
+  return `${entityName} t/a Kentucky Fried Chicken`;
 }
 
 function buildDefaultStoreAddress(store) {
