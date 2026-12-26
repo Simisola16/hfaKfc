@@ -3,14 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { useKfc } from '../context/KfcContext';
 import {
   ShieldCheck, Lock, User, Eye, EyeOff, KeyRound,
-  X, CheckCircle, ClipboardCheck, UserCheck, ArrowRight
+  X, CheckCircle, ArrowRight
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import TurnstileBox from '../components/TurnstileBox';
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { login, stores, franchisees, audits } = useKfc();
+  const { login } = useKfc();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -41,11 +41,6 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handlePreset = (u, p) => {
-    setUsername(u);
-    setPassword(p);
   };
 
   const handleForgotSubmit = (e) => {
@@ -98,37 +93,6 @@ export default function LoginPage() {
           <p>
             HFA staff portal for managing KFC stores, franchisees, products, and Halal audits.
           </p>
-
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: '10px',
-            width: '100%',
-            marginBottom: '26px',
-            background: 'rgba(255,255,255,0.07)',
-            padding: '14px',
-            borderRadius: '14px',
-            border: '1px solid rgba(255,255,255,0.14)'
-          }}>
-            <div>
-              <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
-                {stores.length}
-              </div>
-              <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.75)' }}>KFC Stores</div>
-            </div>
-            <div>
-              <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
-                {franchisees.length}
-              </div>
-              <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.75)' }}>Franchisees</div>
-            </div>
-            <div>
-              <div className="tabular-nums" style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff' }}>
-                {audits.length}
-              </div>
-              <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.75)' }}>Halal Audits</div>
-            </div>
-          </div>
 
           <div className="auth-badge">
             <ShieldCheck size={15} /> Authorised Personnel Only
@@ -228,44 +192,6 @@ export default function LoginPage() {
               {!loading && <ArrowRight size={16} />}
             </button>
           </form>
-
-          {/* Quick Staff Role Presets (Lucide Icons Only) */}
-          <div style={{
-            marginTop: '24px',
-            paddingTop: '18px',
-            borderTop: '1px solid #e2e8f0',
-          }}>
-            <div style={{ fontSize: '11.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', marginBottom: '10px' }}>
-              Quick Role Presets
-            </div>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {[
-                { u: 'Taoheed', label: 'Taoheed • Lead Admin', icon: ShieldCheck },
-                { u: 'Rashid', label: 'Rashid • Field Auditor', icon: ClipboardCheck },
-                { u: 'Builder', label: 'Builder • SuperAdmin', icon: UserCheck },
-              ].map(preset => {
-                const Icon = preset.icon;
-                const selected = username === preset.u;
-                return (
-                  <button
-                    key={preset.u}
-                    type="button"
-                    onClick={() => handlePreset(preset.u, '@abc123')}
-                    className="btn btn-outline btn-sm"
-                    style={{
-                      fontSize: '12px',
-                      borderColor: selected ? '#059669' : '#e2e8f0',
-                      background: selected ? '#ecfdf5' : '#ffffff',
-                      color: selected ? '#047857' : '#475569'
-                    }}
-                  >
-                    <Icon size={13} />
-                    <span>{preset.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
 
           <div style={{ marginTop: '20px', fontSize: '12px', color: '#94a3b8' }}>
             Authorised HFA access only. Contact your system administrator for credential provisioning.

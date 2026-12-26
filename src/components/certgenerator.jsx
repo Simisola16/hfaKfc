@@ -39,6 +39,39 @@ export function buildCertificateVerifyUrl(uniqueToken) {
   return `${apiBase}/certificates/verify/${token}`;
 }
 
+export function toDateInputValue(raw, fallbackDate = new Date()) {
+  if (raw) {
+    const str = String(raw).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+    const parsed = new Date(str);
+    if (!Number.isNaN(parsed.getTime())) {
+      const y = parsed.getFullYear();
+      const m = String(parsed.getMonth() + 1).padStart(2, '0');
+      const d = String(parsed.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+  }
+  const y = fallbackDate.getFullYear();
+  const m = String(fallbackDate.getMonth() + 1).padStart(2, '0');
+  const d = String(fallbackDate.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function formatCertificateDate(raw) {
+  if (!raw) return '';
+  const str = String(raw).trim();
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const dateObj = isoMatch
+    ? new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]))
+    : new Date(str);
+  if (Number.isNaN(dateObj.getTime())) return str;
+  return dateObj.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+}
+
 export function generateUniqueCertToken() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID().split('-')[0].toUpperCase();
@@ -263,12 +296,14 @@ export default function CertGenerator({ initialValues = {} }) {
   const [certificateNo, setCertificateNo] = useState(
     initialValues.certificateNo || 'KFC-1ST/BU/300125/QR8713'
   );
-  const [dateOfIssue, setDateOfIssue] = useState(
-    initialValues.dateOfIssue || '30 January 2025'
+  const [dateOfIssueInput, setDateOfIssueInput] = useState(() =>
+    toDateInputValue(initialValues.dateOfIssue || '2025-01-30')
   );
-  const [dateOfExpiry, setDateOfExpiry] = useState(
-    initialValues.dateOfExpiry || '15 February 2026'
+  const [dateOfExpiryInput, setDateOfExpiryInput] = useState(() =>
+    toDateInputValue(initialValues.dateOfExpiry || '2026-02-15')
   );
+  const dateOfIssue = useMemo(() => formatCertificateDate(dateOfIssueInput), [dateOfIssueInput]);
+  const dateOfExpiry = useMemo(() => formatCertificateDate(dateOfExpiryInput), [dateOfExpiryInput]);
   const [companyName, setCompanyName] = useState(
     initialValues.companyName || '1st Rate Investment Ltd t/a Kentucky Fried Chicken'
   );
@@ -305,12 +340,12 @@ export default function CertGenerator({ initialValues = {} }) {
 
       if (res?.success && res?.data) {
         setGeneratedCert(res.data);
-        toast.success('Protected Halal Certificate PDF generated and uploaded to AWS S3!');
+        toast.success('Halal Certificate PDF generated and saved successfully!');
       } else {
-        toast.error(res?.error || 'Failed to generate protected PDF.');
+        toast.error(res?.error || 'Failed to generate certificate PDF.');
       }
     } catch (err) {
-      toast.error(err?.message || 'Failed to generate protected certificate PDF.');
+      toast.error(err?.message || 'Failed to generate certificate PDF.');
     } finally {
       setIsGenerating(false);
     }
@@ -377,7 +412,7 @@ export default function CertGenerator({ initialValues = {} }) {
             }}
           >
             {isGenerating ? <Loader2 size={15} className="animate-spin" /> : <CloudUpload size={15} />}
-            <span>{isGenerating ? 'Generating Protected PDF...' : 'Generate Protected PDF (S3)'}</span>
+            <span>{isGenerating ? 'Generating PDF...' : 'Generate Certificate'}</span>
           </button>
           <button
             type="button"
@@ -436,22 +471,20 @@ export default function CertGenerator({ initialValues = {} }) {
             <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12.5px', fontWeight: 600, color: '#334155' }}>
               Date Of Issue
               <input
-                type="text"
-                value={dateOfIssue}
-                onChange={(e) => setDateOfIssue(e.target.value)}
+                type="date"
+                value={dateOfIssueInput}
+                onChange={(e) => setDateOfIssueInput(e.target.value)}
                 className="form-input"
-                placeholder="30 January 2025"
               />
             </label>
 
             <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12.5px', fontWeight: 600, color: '#334155' }}>
               Date Of Expiry
               <input
-                type="text"
-                value={dateOfExpiry}
-                onChange={(e) => setDateOfExpiry(e.target.value)}
+                type="date"
+                value={dateOfExpiryInput}
+                onChange={(e) => setDateOfExpiryInput(e.target.value)}
                 className="form-input"
-                placeholder="15 February 2026"
               />
             </label>
           </div>
@@ -557,8 +590,8 @@ export default function CertGenerator({ initialValues = {} }) {
                     gap: 4
                   }}
                 >
-                  <Lock size={12} />
-                  Protected PDF Stored ({generatedCert.sizeKB} KB)
+                  <ShieldCheck size={12} />
+                  Certificate PDF Ready ({generatedCert.sizeKB} KB)
                 </span>
                 <a
                   href={generatedCert.pdfUrl}

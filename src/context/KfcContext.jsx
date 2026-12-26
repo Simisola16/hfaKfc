@@ -201,30 +201,7 @@ export function KfcProvider({ children }) {
       return true;
     }
 
-    if (res?.error) {
-      toast.error(res.error);
-      return false;
-    }
-
-    if (
-      (username.toLowerCase() === 'taoheed' && password === '@abc123') ||
-      password === '@abc123' ||
-      password === 'admin'
-    ) {
-      const found = users.find(u => u.username?.toLowerCase() === username.toLowerCase());
-      const user = found || {
-        username,
-        fullName: `${username} (HFA Team)`,
-        role: 'IT Manager',
-        email: `${username.toLowerCase()}@hfa-portals.com`,
-        avatar: username.charAt(0).toUpperCase()
-      };
-      setCurrentUser(user);
-      toast.success(`Welcome back, ${user.fullName}`);
-      return true;
-    }
-
-    toast.error('Invalid username or password');
+    toast.error(res?.error || 'Invalid username or password');
     return false;
   };
 

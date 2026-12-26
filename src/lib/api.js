@@ -131,8 +131,12 @@ export const api = {
   },
   createMapLog: (data) => fetchJson('/map/logs', { method: 'POST', body: JSON.stringify(data) }),
 
-  // Protected Halal Certificates (Backend PDF + AWS S3)
+  // Halal Certificates (Backend PDF + AWS S3)
   generateCertificate: (data) => fetchJson('/certificates/generate', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  generateBulkCertificates: (data) => fetchJson('/certificates/generate-bulk', {
     method: 'POST',
     body: JSON.stringify(data)
   }),
