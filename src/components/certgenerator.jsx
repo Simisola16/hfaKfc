@@ -57,6 +57,12 @@ export function toDateInputValue(raw, fallbackDate = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+export function getDefaultExpiryDateInput(issueRaw = null) {
+  const issueIso = toDateInputValue(issueRaw, new Date());
+  const issueYear = Number(issueIso.slice(0, 4)) || new Date().getFullYear();
+  return `${issueYear + 1}-02-15`;
+}
+
 export function formatCertificateDate(raw) {
   if (!raw) return '';
   const str = String(raw).trim();
@@ -167,16 +173,15 @@ export function HfaCertificateDocument({
         }
       `}</style>
 
-      {/* Official 300-DPI HFA Certificate Background Template */}
+      {/* Official 300-DPI HFA Certificate Background Template — full-bleed A4 */}
       <img
         src="/hfa-cert-template.jpg"
         alt="Official HFA Halal Certificate Template"
         style={{
           position: 'absolute',
-          left: `${(33.14 / 595) * 100}%`,
-          top: `${(28.5 / 842) * 100}%`,
-          width: `${(533.11 / 595) * 100}%`,
-          height: `${(770.7 / 842) * 100}%`,
+          inset: 0,
+          width: '100%',
+          height: '100%',
           objectFit: 'fill',
           pointerEvents: 'none',
           userSelect: 'none'
@@ -189,10 +194,10 @@ export function HfaCertificateDocument({
           position: 'absolute',
           left: 0,
           right: 0,
-          top: `${(224.2 / 842) * 100}%`,
+          top: `${(214.0 / 842) * 100}%`,
           textAlign: 'center',
           fontFamily: '"Times New Roman", Times, Georgia, serif',
-          fontSize: `${10.6 * scale}px`,
+          fontSize: `${11.5 * scale}px`,
           lineHeight: 1.2
         }}
       >
@@ -206,29 +211,29 @@ export function HfaCertificateDocument({
           position: 'absolute',
           left: 0,
           right: 0,
-          top: `${(244.5 / 842) * 100}%`,
+          top: `${(236.2 / 842) * 100}%`,
           textAlign: 'center',
           fontFamily: '"Times New Roman", Times, Georgia, serif',
-          fontSize: `${10.6 * scale}px`,
+          fontSize: `${11.5 * scale}px`,
           lineHeight: 1.2
         }}
       >
         <span style={{ color: '#1b7a43' }}>Date Of Issue: </span>
         <span style={{ color: '#111111' }}>{dateOfIssue}</span>
-        <span style={{ display: 'inline-block', width: `${22 * scale}px` }} />
+        <span style={{ display: 'inline-block', width: `${24 * scale}px` }} />
         <span style={{ color: '#1b7a43' }}>Date Of Expiry: </span>
         <span style={{ color: '#111111' }}>{dateOfExpiry}</span>
       </div>
 
-      {/* Editable Store Details Table (exact official placement) */}
+      {/* Editable Store Details Table (scaled to full-bleed A4) */}
       <div
         style={{
           position: 'absolute',
-          left: `${(62.69 / 595) * 100}%`,
-          width: `${((532.3 - 62.69) / 595) * 100}%`,
-          top: `${(373.0 / 842) * 100}%`,
+          left: `${(33.0 / 595) * 100}%`,
+          width: `${((557.0 - 33.0) / 595) * 100}%`,
+          top: `${(376.5 / 842) * 100}%`,
           fontFamily: 'Arial, Helvetica, sans-serif',
-          fontSize: `${9.6 * scale}px`,
+          fontSize: `${10.5 * scale}px`,
           lineHeight: 1.28,
           color: '#111111'
         }}
@@ -236,19 +241,19 @@ export function HfaCertificateDocument({
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <tbody>
             <tr style={{ borderBottom: '1px solid #2c332d' }}>
-              <td style={{ width: `${76.3 * scale}px`, padding: '1.5px 4px 2px 0', whiteSpace: 'nowrap', verticalAlign: 'top' }}>
+              <td style={{ width: `${85.2 * scale}px`, padding: '1.5px 4px 2px 0', whiteSpace: 'nowrap', verticalAlign: 'top' }}>
                 Company Name:
               </td>
               <td style={{ padding: '1.5px 0 2px 0', verticalAlign: 'top' }}>{companyName}</td>
             </tr>
             <tr style={{ borderBottom: '1px solid #2c332d' }}>
-              <td style={{ width: `${76.3 * scale}px`, padding: '2px 4px 2px 0', whiteSpace: 'nowrap', verticalAlign: 'top' }}>
+              <td style={{ width: `${85.2 * scale}px`, padding: '2px 4px 2px 0', whiteSpace: 'nowrap', verticalAlign: 'top' }}>
                 Store Address:
               </td>
               <td style={{ padding: '2px 0 2px 0', verticalAlign: 'top' }}>{storeAddress}</td>
             </tr>
             <tr style={{ borderBottom: '1px solid #2c332d' }}>
-              <td style={{ width: `${76.3 * scale}px`, padding: '2px 4px 2px 0', whiteSpace: 'nowrap', verticalAlign: 'top' }}>
+              <td style={{ width: `${85.2 * scale}px`, padding: '2px 4px 2px 0', whiteSpace: 'nowrap', verticalAlign: 'top' }}>
                 Store ID No:
               </td>
               <td style={{ padding: '2px 0 2px 0', verticalAlign: 'top' }}>{storeIdNo}</td>
@@ -257,14 +262,14 @@ export function HfaCertificateDocument({
         </table>
       </div>
 
-      {/* Auto-Generated Unique QR Code (exact official placement) */}
+      {/* Auto-Generated Unique QR Code (full-bleed bottom-left) */}
       <div
         style={{
           position: 'absolute',
-          left: `${(49.5 / 595) * 100}%`,
-          top: `${(721.7 / 842) * 100}%`,
-          width: `${(48.4 / 595) * 100}%`,
-          height: `${(48.4 / 842) * 100}%`,
+          left: `${(18.5 / 595) * 100}%`,
+          top: `${(757.5 / 842) * 100}%`,
+          width: `${(53.0 / 595) * 100}%`,
+          height: `${(53.0 / 842) * 100}%`,
           backgroundColor: '#ffffff',
           padding: '1.5px',
           boxSizing: 'border-box',
@@ -297,10 +302,12 @@ export default function CertGenerator({ initialValues = {} }) {
     initialValues.certificateNo || 'KFC-1ST/BU/300125/QR8713'
   );
   const [dateOfIssueInput, setDateOfIssueInput] = useState(() =>
-    toDateInputValue(initialValues.dateOfIssue || '2025-01-30')
+    toDateInputValue(initialValues.dateOfIssue, new Date())
   );
   const [dateOfExpiryInput, setDateOfExpiryInput] = useState(() =>
-    toDateInputValue(initialValues.dateOfExpiry || '2026-02-15')
+    initialValues.dateOfExpiry
+      ? toDateInputValue(initialValues.dateOfExpiry)
+      : getDefaultExpiryDateInput(initialValues.dateOfIssue)
   );
   const dateOfIssue = useMemo(() => formatCertificateDate(dateOfIssueInput), [dateOfIssueInput]);
   const dateOfExpiry = useMemo(() => formatCertificateDate(dateOfExpiryInput), [dateOfExpiryInput]);
