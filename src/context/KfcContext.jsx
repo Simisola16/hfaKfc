@@ -97,9 +97,9 @@ export function KfcProvider({ children }) {
       ] = await Promise.all([
         api.getStores({ limit: 300 }),
         api.getFranchisees(),
-        api.getAudits({ limit: 500 }),
+        api.getAudits({ limit: 4000 }),
         api.getProducts({ limit: 300 }),
-        api.getAssignments({ limit: 300 }),
+        api.getAssignments({ limit: 2000 }),
         api.getAppeals(),
         api.getFeedback(),
         api.getRequests(),
