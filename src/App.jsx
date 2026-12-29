@@ -11,6 +11,7 @@ import FranchiseesPage from './pages/FranchiseesPage';
 import ProductsPage from './pages/ProductsPage';
 import AuditsPage from './pages/AuditsPage';
 import AssignmentsPage from './pages/AssignmentsPage';
+import AuditorActivityPage from './pages/AuditorActivityPage';
 import RequestsPage from './pages/RequestsPage';
 import FeedbackPage from './pages/FeedbackPage';
 import AppealsPage from './pages/AppealsPage';
@@ -77,6 +78,7 @@ export default function App() {
             <Route path="audits/other-fail" element={<AuditsPage fixedCategory="Other Fail" />} />
             <Route path="audits/critical-fail" element={<AuditsPage fixedCategory="L3 Critical Fail" />} />
             <Route path="assignments" element={<AssignmentsPage />} />
+            <Route path="auditor-activity" element={<AuditorActivityPage />} />
             <Route path="requests" element={<RequestsPage />} />
             <Route path="feedback" element={<FeedbackPage />} />
             <Route path="appeals" element={<AppealsPage />} />

@@ -68,9 +68,10 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const outletCtx = useOutletContext() || {};
   const {
-    dbConnected, stores, franchisees, audits, products,
+    currentUser, dbConnected, stores, franchisees, audits, products,
     assignments = [], appeals, requests, gpsLogs, syncFromBackend
   } = useKfc();
+  const loggedInName = currentUser?.fullName || currentUser?.username || '';
 
   // Dashboard Filters & UI State
   const [analyticsTab, setAnalyticsTab] = useState('velocity'); // 'velocity' | 'franchise'
@@ -716,7 +717,13 @@ export default function DashboardPage() {
             </span>
           </div>
 
-          <h1 className="dashv2-hero-title">Dashboard</h1>
+          <h1 className="dashv2-hero-title">
+            Marhaban! Ahlan wa sahlan{loggedInName ? (
+              <>
+                , <span style={{ color: '#6ee7b7' }}>{loggedInName}</span>
+              </>
+            ) : ''}
+          </h1>
           <p className="dashv2-hero-sub">
             <strong className="tabular-nums" style={{ color: '#ffffff' }}>{totalStores}</strong> stores •{' '}
             <strong className="tabular-nums" style={{ color: '#ffffff' }}>{franchisees.length}</strong> franchisees •{' '}
@@ -1569,6 +1576,16 @@ export default function DashboardPage() {
                   >
                     <MapPin size={13} color="#059669" />
                     <span>Open Full UK Map Workspace</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/auditor-activity')}
+                    className="btn btn-primary btn-sm"
+                    style={{ width: '100%' }}
+                  >
+                    <Activity size={13} />
+                    <span>See Full Auditor Activity</span>
+                    <ArrowRight size={13} />
                   </button>
                 </div>
               ) : (

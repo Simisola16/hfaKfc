@@ -4,7 +4,7 @@ import { useKfc } from '../context/KfcContext';
 import {
   LayoutDashboard, MapPin, Store, Building2, Package, ClipboardCheck,
   CheckCircle2, Clock, AlertTriangle, AlertOctagon, Calendar, Inbox,
-  MessageSquare, ShieldAlert, Award, Users, LogOut,
+  MessageSquare, ShieldAlert, Award, Users, LogOut, Activity,
   ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight
 } from 'lucide-react';
 
@@ -50,6 +50,7 @@ export const NAV_SECTIONS = [
       },
       { id: 'assignments', path: '/assignments', label: 'Assign List', icon: Calendar },
       { id: 'certificates', path: '/certificates', label: 'Certificate List', icon: Award },
+      { id: 'auditor-activity', path: '/auditor-activity', label: 'Auditor Activity', icon: Activity },
     ]
   },
   {
