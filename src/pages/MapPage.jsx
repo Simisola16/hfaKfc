@@ -4,7 +4,7 @@ import { useKfc } from '../context/KfcContext';
 import {
   MapPin, Store, Navigation, Radio, ShieldCheck,
   ExternalLink, Calendar, Search, Crosshair, ZoomIn, Award, ClipboardCheck, Layers,
-  Play, Flag, Activity
+  Play, Flag, Activity, X
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -43,6 +43,27 @@ const TILE_PROVIDERS = {
   }
 };
 
+function normalizeStoreText(val) {
+  return String(val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2013\u2014]+/g, '-')
+    .replace(/\s*-\s*/g, ' - ')
+    .replace(/\s+/g, ' ');
+}
+
+function sessionMatchesStore(sess, store) {
+  if (!sess || !store) return false;
+  const sCode = String(sess.branchCode || '').trim().toLowerCase();
+  const tCode = String(store.branchCode || '').trim().toLowerCase();
+  if (sCode && tCode && sCode === tCode) return true;
+
+  const sName = normalizeStoreText(sess.storeName);
+  const tName = normalizeStoreText(store.name);
+  if (sName && tName && sName === tName) return true;
+  return false;
+}
+
 export default function MapPage() {
   const navigate = useNavigate();
   const { stores, audits, gpsLogs, currentUser, addGpsLog } = useKfc();
@@ -52,6 +73,7 @@ export default function MapPage() {
   const [selectedStatus, setSelectedStatus] = useState('ALL');
   const [tileMode, setTileMode] = useState('osm');
   const [activeStore, setActiveStore] = useState(null);
+  const [filterActivityByStore, setFilterActivityByStore] = useState(false);
   const [showAuditorLogs, setShowAuditorLogs] = useState(true);
   const [sidebarTab, setSidebarTab] = useState('activity');
   const [auditStoreId, setAuditStoreId] = useState(null);
@@ -69,16 +91,6 @@ export default function MapPage() {
   );
 
   const [resolvedGeoLabels, setResolvedGeoLabels] = useState({});
-
-  useEffect(() => {
-    let cancelled = false;
-    resolveMissingRealLocations(rawActivitySessions, 12).then(found => {
-      if (!cancelled && Object.keys(found).length > 0) {
-        setResolvedGeoLabels(prev => ({ ...prev, ...found }));
-      }
-    });
-    return () => { cancelled = true; };
-  }, [rawActivitySessions]);
 
   const activitySessions = useMemo(
     () =>
@@ -99,6 +111,23 @@ export default function MapPage() {
       }),
     [rawActivitySessions, resolvedGeoLabels]
   );
+
+  const visibleActivitySessions = useMemo(() => {
+    if (filterActivityByStore && activeStore) {
+      return activitySessions.filter(sess => sessionMatchesStore(sess, activeStore));
+    }
+    return activitySessions;
+  }, [activitySessions, filterActivityByStore, activeStore]);
+
+  useEffect(() => {
+    let cancelled = false;
+    resolveMissingRealLocations(visibleActivitySessions, 12).then(found => {
+      if (!cancelled && Object.keys(found).length > 0) {
+        setResolvedGeoLabels(prev => ({ ...prev, ...found }));
+      }
+    });
+    return () => { cancelled = true; };
+  }, [visibleActivitySessions]);
 
   const cities = ['London', 'Birmingham', 'Manchester', 'Bolton', 'Leeds', 'Bristol', 'Glasgow', 'Sheffield', 'Cardiff', 'Liverpool', 'Newcastle'];
 
@@ -241,7 +270,11 @@ export default function MapPage() {
       `;
 
       marker.bindPopup(popupHtml);
-      marker.on('click', () => setActiveStore(st));
+      marker.on('click', () => {
+        setActiveStore(st);
+        setFilterActivityByStore(true);
+        setSidebarTab('activity');
+      });
 
       storeMarkersRef.current.push(marker);
     });
@@ -278,7 +311,7 @@ export default function MapPage() {
         popupAnchor: [0, -14],
       });
 
-    activitySessions.slice(0, 30).forEach(sess => {
+    visibleActivitySessions.slice(0, 30).forEach(sess => {
       const hasStart = Number.isFinite(sess.startLat) && Number.isFinite(sess.startLng);
       const hasEnd = Number.isFinite(sess.endLat) && Number.isFinite(sess.endLng);
       if (!hasStart && !hasEnd) return;
@@ -382,7 +415,7 @@ export default function MapPage() {
         auditorMarkersRef.current.push(line);
       }
     });
-  }, [activitySessions, showAuditorLogs]);
+  }, [visibleActivitySessions, showAuditorLogs]);
 
   const handleFocusActivityPin = (lat, lng, markerKey) => {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
@@ -398,12 +431,15 @@ export default function MapPage() {
 
   const handleSelectStore = (st) => {
     setActiveStore(st);
+    setFilterActivityByStore(true);
+    setSidebarTab('activity');
     if (mapInstanceRef.current && st.lat && st.lng) {
       mapInstanceRef.current.flyTo([st.lat, st.lng], 15, { duration: 1.0 });
     }
   };
 
   const handleResetView = () => {
+    setFilterActivityByStore(false);
     if (mapInstanceRef.current) {
       mapInstanceRef.current.flyTo([53.5, -2.2], 6, { duration: 0.9 });
     }
@@ -679,7 +715,7 @@ export default function MapPage() {
                   className="btn btn-outline btn-sm"
                 >
                   <ClipboardCheck size={13} color="#e4002b" />
-                  <span>Audit</span>
+                  <span>Assign new Audit</span>
                 </button>
 
                 <button
@@ -722,7 +758,7 @@ export default function MapPage() {
                   style={{ flex: 1, justifyContent: 'center', padding: '5px 8px', fontSize: '11.5px' }}
                 >
                   <Activity size={12} />
-                  <span>Auditor Activity ({activitySessions.length})</span>
+                  <span>Auditor Activity ({visibleActivitySessions.length})</span>
                 </button>
                 <button
                   type="button"
@@ -738,12 +774,72 @@ export default function MapPage() {
 
             {sidebarTab === 'activity' ? (
               <div style={{ overflowY: 'auto', flex: 1, padding: '8px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {activitySessions.length === 0 ? (
-                  <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: '12.5px', color: '#64748b' }}>
-                    No auditor GPS activity recorded yet.
+                {activeStore && (
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '6px 9px',
+                    borderRadius: 8,
+                    background: filterActivityByStore ? '#ecfdf5' : '#f8fafc',
+                    border: `1px solid ${filterActivityByStore ? '#a7f3d0' : '#e2e8f0'}`,
+                    fontSize: '11px',
+                  }}>
+                    <span style={{ color: filterActivityByStore ? '#047857' : '#475569', fontWeight: 700, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {filterActivityByStore ? `Showing: ${activeStore.name}` : `Showing all stores (${activitySessions.length})`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setFilterActivityByStore(prev => !prev)}
+                      style={{
+                        border: 'none',
+                        background: filterActivityByStore ? '#ffffff' : '#059669',
+                        color: filterActivityByStore ? '#047857' : '#ffffff',
+                        borderRadius: 6,
+                        padding: '3px 8px',
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        flexShrink: 0,
+                        boxShadow: '0 1px 2px rgba(15,23,42,0.06)',
+                      }}
+                    >
+                      {filterActivityByStore ? (
+                        <>
+                          <X size={10} />
+                          <span>Show All</span>
+                        </>
+                      ) : (
+                        <span>Filter to Store</span>
+                      )}
+                    </button>
+                  </div>
+                )}
+
+                {visibleActivitySessions.length === 0 ? (
+                  <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: '12.5px', color: '#64748b', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                    <span>
+                      {filterActivityByStore && activeStore
+                        ? `No auditor activity recorded for ${activeStore.name}.`
+                        : 'No auditor GPS activity recorded yet.'}
+                    </span>
+                    {filterActivityByStore && activitySessions.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setFilterActivityByStore(false)}
+                        className="btn btn-outline btn-sm"
+                        style={{ fontSize: '11.5px', height: 30, padding: '0 10px' }}
+                      >
+                        Show All Auditor Activity ({activitySessions.length})
+                      </button>
+                    )}
                   </div>
                 ) : (
-                  activitySessions.slice(0, 25).map((sess, idx) => (
+                  visibleActivitySessions.slice(0, 25).map((sess, idx) => (
                     <div
                       key={`map-sess-${sess.id}-${idx}`}
                       style={{
