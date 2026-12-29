@@ -1,3 +1,5 @@
+import { parseChronologicalMs } from './dateSort';
+
 // Shared helpers for accurate Auditor Start/End time & GPS location sessions
 
 function toCoord(val) {
@@ -451,6 +453,7 @@ export function buildAuditorActivitySessions(gpsLogs = [], audits = []) {
       durationLabel,
       distanceMeters,
       distanceLabel: distanceMeters !== null ? formatDistance(distanceMeters) : '',
+      sortTimestamp: parseChronologicalMs(s.date, s.endTime || s.startTime),
     };
-  });
+  }).sort((a, b) => (b.sortTimestamp || 0) - (a.sortTimestamp || 0));
 }

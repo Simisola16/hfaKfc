@@ -10,6 +10,7 @@ import EditAuditModal from '../components/EditAuditModal';
 import NewAuditModal from '../components/NewAuditModal';
 import Pagination from '../components/Pagination';
 import ActionMenu from '../components/ActionMenu';
+import { sortByNewestDate } from '../lib/dateSort';
 
 const ROUND_OPTIONS = ['Round One', 'Round Two', 'Round Three',];
 
@@ -127,7 +128,7 @@ export default function AuditsPage({ fixedCategory }) {
     const startMs = beginningDate ? parseAuditDate(beginningDate) : null;
     const endMs = endingDate ? parseAuditDate(endingDate) : null;
 
-    return audits.filter(a => {
+    const matched = audits.filter(a => {
       if (activeCategory !== 'ALL' && a.category !== activeCategory) return false;
 
       const sess = String(a.session || '').toLowerCase();
@@ -157,6 +158,8 @@ export default function AuditsPage({ fixedCategory }) {
 
       return true;
     });
+
+    return sortByNewestDate(matched, a => a.auditDate, a => a.timeOut || a.timeIn);
   }, [
     audits, activeCategory, selectedRound, selectedYear,
     selectedFranchisee, selectedStore, selectedAuditor,

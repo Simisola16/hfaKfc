@@ -10,6 +10,7 @@ import initialRequests from '../data/store_requests.json';
 import initialGpsLogs from '../data/auditor_logs.json';
 import initialUsers from '../data/users.json';
 import api from '../lib/api';
+import { sortByNewestDate } from '../lib/dateSort';
 import toast from 'react-hot-toast';
 
 const KfcContext = createContext(null);
@@ -73,12 +74,28 @@ export function KfcProvider({ children }) {
   const [franchisees, setFranchisees] = useState(() => ensureUniqueIds(initialFranchisees, 'fran'));
   const [stores, setStores] = useState(() => ensureUniqueIds(initialStores, 'store'));
   const [products, setProducts] = useState(() => ensureUniqueIds(initialProducts, 'prod'));
-  const [audits, setAudits] = useState(() => ensureUniqueIds(initialAudits, 'aud'));
-  const [assignments, setAssignments] = useState(() => ensureUniqueIds(initialAssignments, 'asg'));
-  const [appeals, setAppeals] = useState(() => ensureUniqueIds(initialAppeals, 'app'));
-  const [feedback, setFeedback] = useState(() => ensureUniqueIds(initialFeedback, 'fb'));
-  const [requests, setRequests] = useState(() => ensureUniqueIds(initialRequests, 'req'));
-  const [gpsLogs, setGpsLogs] = useState(() => ensureUniqueIds(initialGpsLogs, 'log'));
+  const [audits, setAudits] = useState(() =>
+    sortByNewestDate(ensureUniqueIds(initialAudits, 'aud'), a => a.auditDate, a => a.timeOut || a.timeIn)
+  );
+  const [assignments, setAssignments] = useState(() =>
+    sortByNewestDate(ensureUniqueIds(initialAssignments, 'asg'), a => a.startDate || a.date)
+  );
+  const [appeals, setAppeals] = useState(() =>
+    sortByNewestDate(ensureUniqueIds(initialAppeals, 'app'), a => a.appealDate || a.date)
+  );
+  const [feedback, setFeedback] = useState(() =>
+    sortByNewestDate(ensureUniqueIds(initialFeedback, 'fb'), f => f.auditDate || f.date, f => f.time)
+  );
+  const [requests, setRequests] = useState(() =>
+    sortByNewestDate(ensureUniqueIds(initialRequests, 'req'), r => r.requestDate || r.date)
+  );
+  const [gpsLogs, setGpsLogs] = useState(() =>
+    sortByNewestDate(
+      ensureUniqueIds(initialGpsLogs, 'log'),
+      l => l.endDate || l.startDate || l.date,
+      l => l.endTime || l.startTime || l.time
+    )
+  );
   const [users, setUsers] = useState(() => ensureUniqueIds(initialUsers, 'usr'));
 
   const syncFromBackend = useCallback(async () => {
@@ -103,7 +120,7 @@ export function KfcProvider({ children }) {
         api.getAppeals(),
         api.getFeedback(),
         api.getRequests(),
-        api.getMapLogs(),
+        api.getMapLogs({ limit: 500 }),
         api.getUsers()
       ]);
 
@@ -118,7 +135,9 @@ export function KfcProvider({ children }) {
         connected = true;
       }
       if (auditsRes?.data?.length > 0) {
-        setAudits(ensureUniqueIds(auditsRes.data, 'aud'));
+        setAudits(
+          sortByNewestDate(ensureUniqueIds(auditsRes.data, 'aud'), a => a.auditDate, a => a.timeOut || a.timeIn)
+        );
         connected = true;
       }
       if (prodsRes?.data?.length > 0) {
@@ -126,24 +145,38 @@ export function KfcProvider({ children }) {
         connected = true;
       }
       if (asgRes?.data?.length > 0) {
-        setAssignments(ensureUniqueIds(asgRes.data, 'asg'));
+        setAssignments(
+          sortByNewestDate(ensureUniqueIds(asgRes.data, 'asg'), a => a.startDate || a.date)
+        );
         connected = true;
       }
       if (appealsRes?.data?.length > 0) {
-        setAppeals(ensureUniqueIds(appealsRes.data, 'app'));
+        setAppeals(
+          sortByNewestDate(ensureUniqueIds(appealsRes.data, 'app'), a => a.appealDate || a.date)
+        );
         connected = true;
       }
       if (fbRes?.data?.length > 0) {
-        setFeedback(ensureUniqueIds(fbRes.data, 'fb'));
+        setFeedback(
+          sortByNewestDate(ensureUniqueIds(fbRes.data, 'fb'), f => f.auditDate || f.date, f => f.time)
+        );
         connected = true;
       }
       if (reqRes?.data?.length > 0) {
-        setRequests(ensureUniqueIds(reqRes.data, 'req'));
+        setRequests(
+          sortByNewestDate(ensureUniqueIds(reqRes.data, 'req'), r => r.requestDate || r.date)
+        );
         connected = true;
       }
       if (logsRes?.data?.length > 0) {
-        // Keep exact auditor GPS coordinates as recorded — never substitute store coordinates
-        setGpsLogs(ensureUniqueIds(logsRes.data, 'log'));
+        // Keep exact auditor GPS coordinates as recorded and sort strictly newest-first
+        setGpsLogs(
+          sortByNewestDate(
+            ensureUniqueIds(logsRes.data, 'log'),
+            l => l.endDate || l.startDate || l.date,
+            l => l.endTime || l.startTime || l.time
+          )
+        );
         connected = true;
       }
       if (usersRes?.data?.length > 0) {

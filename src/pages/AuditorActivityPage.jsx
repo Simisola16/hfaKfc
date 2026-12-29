@@ -508,11 +508,12 @@ export default function AuditorActivityPage() {
       return true;
     });
 
-    if (sortBy === 'recent') return list;
-
     return [...list].sort((a, b) => {
+      if (sortBy === 'recent') {
+        return (b.sortTimestamp || 0) - (a.sortTimestamp || 0);
+      }
       if (sortBy === 'oldest') {
-        return (parseDateMs(a.date) || 0) - (parseDateMs(b.date) || 0);
+        return (a.sortTimestamp || 0) - (b.sortTimestamp || 0);
       }
       if (sortBy === 'auditor-asc') {
         return String(a.auditor || '').localeCompare(String(b.auditor || ''));
